@@ -18,7 +18,7 @@ and MCP calls.
   <Card title="Claude Code" icon="/assets/icons/integrations/claude.svg" href="/integrations/claude-code">
     Each session as a trace, with lessons added to every prompt.
   </Card>
-  <Card title="Pi" icon="pi" href="/integrations/pi">
+  <Card title="Pi" icon="/assets/icons/integrations/pi.svg" href="/integrations/pi">
     Each session as a trace, with lessons added to Pi's context.
   </Card>
 </CardGroup>

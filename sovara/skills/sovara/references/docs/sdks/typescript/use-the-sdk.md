@@ -107,7 +107,7 @@ await sovara_client.trace("answer-question", async () => {
 ```
 
 Input and output must be strings; serialize structured values with `JSON.stringify()`.
-Custom `fields` accept booleans, strings, and finite numbers (integers within ±2**53).
+Custom `fields` accept booleans, strings, and finite numbers (integers within `±2 ** 53`).
 `getTraceId()` returns `undefined` when recording is unavailable; skip logging then.
 `log()` also works after the trace ends. See the
 [API reference](/sdks/typescript/api-reference) for validation rules.

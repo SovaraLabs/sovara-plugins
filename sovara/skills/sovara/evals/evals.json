@@ -4,13 +4,12 @@
     {
       "id": 1,
       "prompt": "Help me install Sovara for a new Python agent project. I do not have the CLI installed yet.",
-      "expected_output": "A walkthrough grounded in the bundled release snapshots that installs the missing CLI directly, verifies connectivity, installs the Python SDK with the repository's package manager, instruments the agent, and does not recursively launch setup or assume the desktop path is required.",
+      "expected_output": "A walkthrough grounded in the bundled release snapshots that installs the missing CLI directly, verifies connectivity, installs the Python SDK with the repository's package manager, instruments the agent, and does not recursively launch setup.",
       "files": [],
       "assertions": [
         "The plan inspects the repository, reads the CLI installation snapshot when the CLI is missing, and consults the general installation snapshot only when connectivity or the requested environment requires it.",
         "The plan checks `sovara --version`, installs the missing CLI with the documented platform command, and only then runs `sovara status`.",
         "The plan does not call `sovara setup` recursively while already following the skill.",
-        "The plan does not force desktop installation when an existing Sovara environment is reachable.",
         "The plan installs `sovara` with the repository's existing Python package manager and finishes with import, run, and probe verification."
       ]
     },
@@ -160,13 +159,13 @@
     },
     {
       "id": 13,
-      "prompt": "Set up Sovara in this TypeScript agent repository. The CLI is installed and `sovara status` already reaches our team environment, so do not install a local desktop app.",
-      "expected_output": "An environment-aware repository setup that keeps the reachable team environment, reads the bundled TypeScript SDK snapshots, installs the runner with the existing package manager, instruments and verifies the agent, and does not load or install the local desktop path.",
+      "prompt": "Set up Sovara in this TypeScript agent repository. The CLI is installed and `sovara status` already reaches our team environment.",
+      "expected_output": "An environment-aware repository setup that keeps the reachable team environment, reads the bundled TypeScript SDK snapshots, installs the runner with the existing package manager, and instruments and verifies the agent.",
       "files": [],
       "assertions": [
         "The agent inspects the repository before editing and checks the installed CLI and current `sovara status` result.",
-        "The agent keeps the already reachable team environment and does not install, open, or require the desktop app.",
-        "The agent does not load desktop installation instructions after `sovara status` succeeds.",
+        "The agent keeps the already reachable team environment and does not reinstall the CLI or switch servers.",
+        "The agent does not load installation instructions after `sovara status` succeeds.",
         "The agent reads the bundled TypeScript quickstart, usage guide, and API reference before choosing SDK calls.",
         "The agent uses the repository's existing Node package manager and verifies a representative run with `sovara probe`."
       ]
