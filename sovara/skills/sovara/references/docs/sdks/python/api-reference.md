@@ -182,8 +182,8 @@ No identifier is inherited from a context. Agent traces and eval runs must alrea
 
 Reserved fields `trace_input`, `trace_output`, `groundtruth`, and `llm_judge_output`
 accept strings; `llm_judge_is_correct` accepts a boolean. These require `trace_id`.
-Custom fields accept booleans, strings, finite floats, and integers between
--2**53 and 2**53. Explicit `None` is invalid.
+Custom fields accept booleans, strings, finite floats, and integers from
+`-2**53` to `2**53` inclusive. Explicit `None` is invalid.
 
 Writes replace supplied fields and leave others unchanged. Logging never changes
 a trace's evaluation owner. `groundtruth` updates the trace annotation;

@@ -163,7 +163,7 @@ traces and eval runs must already exist.
 `traceInput`, `traceOutput`, `groundtruth` and `llmJudgeOutput` accept strings and
 `llmJudgeIsCorrect` a boolean; they require `traceId`. Serialize structured values with
 `JSON.stringify()`. `fields` holds custom fields: booleans, strings, finite numbers, and
-integers between -2**53 and 2**53. Omit a field rather than passing `null`.
+integers from `-(2 ** 53)` to `2 ** 53` inclusive. Omit a field rather than passing `null`.
 
 ```ts
 const evalRunId = await sovara_client.createEvalRun();

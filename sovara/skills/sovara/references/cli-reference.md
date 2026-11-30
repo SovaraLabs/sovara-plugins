@@ -176,20 +176,6 @@ sovara logs b6aaf796 --tail 40
 sovara logs b6aaf796 --grep "Cache miss" --context 2 --line-numbers
 ```
 
-Create a diagnostic archive with:
-
-```text
-usage: sovara diagnostics [--output <path>] [--include-system-logs]
-```
-
-Normal Sovara application logs are always archived on macOS, Windows, and Linux.
-`--include-system-logs` additionally collects the last 30 minutes of
-Sovara-related macOS Unified Logs, Windows Application/Defender/Code
-Integrity/AppLocker events, or Linux systemd journal entries. OS logs may
-contain sensitive machine metadata. Collection is best-effort, never requests
-elevated privileges, and writes `system/system-log-collection.txt` with
-`status=unavailable` when the platform source cannot be read.
-
 ## Step Rerun
 
 ### `sovara rerun`
