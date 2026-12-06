@@ -53,7 +53,16 @@ incur provider charges. If verification fails, nothing is saved.
 
 - Set or rotate shared keys with `provider_api_keys`; `{"provider_api_keys":{"openai":null}}` deletes one.
 - `{"delete_credentials":["primary"]}` removes that tier's AWS/Vertex credentials. Do not also configure the tier in the same update.
-- Deleting credentials marks dependent tiers unverified. Shared keys also serve [recorded-step reruns](/cli/replay-keys).
+- Deleting a tier's AWS/Vertex credentials marks that tier unverified. Deleting a shared key leaves the tiers that use it verified, but they run only in projects that have saved their own key. Shared keys also serve [recorded-step reruns](/cli/replay-keys).
+
+### Project keys
+
+A project admin can save the project's own key for any provider these tiers call
+with an API key, in the web app under **Settings → Models** in the project's settings. Sovara checks
+the key against every tier that uses the provider before saving it, and from then
+on that project's model calls and step reruns use it instead of the shared key.
+To have every project bring its own key, configure and verify the tiers with a
+shared key, then delete the shared key.
 
 Keep credential files outside version control.
 

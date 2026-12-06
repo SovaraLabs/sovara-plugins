@@ -1,6 +1,6 @@
 ---
 title: "Integrations"
-description: "Record LangChain, LangGraph, OpenAI Agents, Claude Code and Pi in Sovara with their integration packages."
+description: "Record LangChain, LangGraph, OpenAI Agents, Claude Code, OpenCode, OpenWork and Pi in Sovara with their integration packages."
 ---
 
 Integrations record what only the framework knows about, such as agent steps, tool calls and
@@ -18,6 +18,12 @@ and MCP calls.
   <Card title="Claude Code" icon="/assets/icons/integrations/claude.svg" href="/integrations/claude-code">
     Each session as a trace, with lessons added to every prompt.
   </Card>
+  <Card title="OpenCode" icon="/assets/icons/integrations/opencode.svg" href="/integrations/opencode">
+    Each session as a trace, with lessons added to every model request.
+  </Card>
+  <Card title="OpenWork" icon="/assets/icons/integrations/openwork.svg" href="/integrations/openwork">
+    Each workspace session as a trace, through the OpenCode plugin.
+  </Card>
   <Card title="Pi" icon="/assets/icons/integrations/pi.svg" href="/integrations/pi">
     Each session as a trace, with lessons added to Pi's context.
   </Card>
@@ -28,11 +34,12 @@ and MCP calls.
 | LangChain / LangGraph | `sovara-langchain` | `@sovara/langchain` |
 | OpenAI Agents SDK | `sovara-openai-agents` | `@sovara/openai-agents` |
 | Claude Code | `sovara-claude-code` | `@sovara/claude-code` |
+| OpenCode, OpenWork | none | `@sovara/opencode` |
 | Pi | none | `@sovara/pi` |
 
 <Note>
 Model calls that an integration records itself (the LangChain middleware and chat-model wrapper,
-Claude Code and Pi) are stored as conversations, not HTTP requests, so **Rerun** is not
+Claude Code, OpenCode and Pi) are stored as conversations, not HTTP requests, so **Rerun** is not
 available for them. Model calls captured over HTTP by `auto_instrument()` can be rerun.
 </Note>
 

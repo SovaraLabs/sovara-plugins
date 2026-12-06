@@ -204,6 +204,24 @@ for (const message of messages) {
 describe the whole trace. Do not nest turns in the same trace. Await tasks and
 consume streams before the outer callback returns.
 
+Record the agent's answer to a turn with `setTurnOutput()` inside the callback.
+When the callback returns, the turn ends and the answer is sent, and Sovara shows it
+after the turn's steps:
+
+```ts
+import { setTurnOutput } from "@sovara/sdk";
+
+await sovara_client.turn({ turnInput: message }, async () => {
+  const reply = await respond();
+  setTurnOutput(reply);
+});
+```
+
+If you record the step that produced the answer yourself, pass it as `{ step }`: the
+`Step` from `startStep()` or the ID `recordStep()` resolves to. Calling
+`setTurnOutput()` again replaces the answer; outside a turn it records nothing. A turn
+without an answer still ends when the callback returns.
+
 ## Record calls Sovara does not capture
 
 When a model, tool or MCP call isn't captured automatically, record it yourself.
@@ -239,48 +257,63 @@ Outside a trace these functions send nothing. Inside one they reject with
 ## Share a recording across processes
 
 Agent hooks often run as separate short-lived processes. One process opens a recording
-and stores the returned handle; later ones resume it to add turns and steps; the last one
-closes it.
+and stores the returned handle; each prompt resumes it to start a turn and stores the
+turn's handle; tool calls resume the turn's handle to record steps in it; the answer ends
+the turn through the same handle; the last process closes the recording.
 
-The handle is a string that your code must keep between processes; Sovara doesn't store it
-for you. In the example, `storePrivately` and `loadHandle` are your own helpers, not Sovara
-functions: they save the handle to a file only the current user can read, and read it back.
+The handles are strings that your code must keep between processes; Sovara doesn't store
+them for you. In the example, `storePrivately` and `loadHandle` are your own helpers, not
+Sovara functions: they save a handle to a file only the current user can read, and read it
+back. Keep the recording's handle and the current turn's handle apart: a handle that carries
+a turn can't start another one.
 
 ```ts
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import { closeRecording, exportRecording, openRecording, recordStep, resumeRecording, startTurn } from "@sovara/sdk";
+import { join } from "node:path";
+import {
+  closeRecording,
+  endTurn,
+  exportRecording,
+  openRecording,
+  recordStep,
+  resumeRecording,
+  startTurn,
+} from "@sovara/sdk";
 
-// Your own storage for the handle (not part of Sovara).
-const handleFile = join(homedir(), ".my-agent", "sovara-handle");
+// Your own storage for the handles (not part of Sovara).
+const handleDir = join(homedir(), ".my-agent");
 
-// Save the handle where only this user can read it; it contains a write token.
-async function storePrivately(handle: string): Promise<void> {
-  await mkdir(dirname(handleFile), { recursive: true });
-  await writeFile(handleFile, handle, { mode: 0o600 });
+// Save a handle where only this user can read it; it contains a write token.
+async function storePrivately(name: string, handle: string): Promise<void> {
+  await mkdir(handleDir, { recursive: true });
+  await writeFile(join(handleDir, name), handle, { mode: 0o600 });
 }
 
-// Read the handle a previous process saved.
-const loadHandle = () => readFile(handleFile, "utf8");
+// Read a handle a previous process saved.
+const loadHandle = (name: string) => readFile(join(handleDir, name), "utf8");
 
 // Session start
-await storePrivately(await openRecording({ projectName: "coding-agent", name: "session" }));
+await storePrivately("session", await openRecording({ projectName: "coding-agent", name: "session" }));
 
 // Each prompt, in another process
-await resumeRecording(await loadHandle(), async () => {
+await resumeRecording(await loadHandle("session"), async () => {
   await startTurn(prompt);
-  await storePrivately(exportRecording()!); // The handle now carries the turn.
+  await storePrivately("turn", exportRecording()!); // This handle carries the turn.
 });
 
 // Each tool call
-await resumeRecording(await loadHandle(), () =>
+await resumeRecording(await loadHandle("turn"), () =>
   recordStep({ kind: "tool", name: tool, arguments: args }, { status: "success", output: result }),
 );
 
+// When the agent answers the prompt
+await resumeRecording(await loadHandle("turn"), () => endTurn(reply));
+await rm(join(handleDir, "turn")); // The next prompt starts its turn from the session's handle.
+
 // Session end
-await closeRecording(await loadHandle());
-await rm(handleFile);
+await closeRecording(await loadHandle("session"));
+for (const name of ["session", "turn"]) await rm(join(handleDir, name), { force: true });
 ```
 
 - `openRecording({ parent: handle })` opens a child trace, for example for a subagent.
