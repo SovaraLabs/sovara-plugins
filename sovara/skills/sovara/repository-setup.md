@@ -30,6 +30,27 @@ Use the same `trace_id` for durable conversations. Do not introduce
 manual next-turn transitions or duplicate subagent instrumentation. Finish tasks
 and streams before closing the outer recording.
 
+Record each turn's answer. Inside `turn()`, call `sovara.set_turn_output(reply)`
+(TypeScript `setTurnOutput(reply)`) once the agent has its final answer; leaving
+the turn sends it, and Sovara shows it after the turn's steps. When the code
+records the step that produced the answer itself, pass that step as `step=`
+(TypeScript `{ step }`): the `Step` from `start_step()` / `startStep()` or the ID
+`record_step()` / `recordStep()` returns. Judges that look at conversations read
+turn inputs and outputs, so a turn without an answer is harder to judge.
+
+### Cross-process hooks
+
+When an agent's hooks run as separate processes, follow the "Share a recording
+across processes" section of the matching usage guide. Keep two handles apart:
+the session handle from `open_recording()` / `openRecording()`, and the turn
+handle exported after `start_turn()` / `startTurn()`. Start each turn from the
+session handle, record tool steps with the turn handle, and when the agent
+answers, resume the turn handle and call `sovara.end_turn(turn_output=reply)`
+(TypeScript `endTurn(reply)`), passing `step=` (`{ step }`) when the answering
+step is known. Then discard the turn handle. Starting a turn from a handle that
+already carries one raises, so never overwrite the session handle with a turn
+handle. Close the recording with the session handle.
+
 ## Setup workflow
 
 Use this workflow when asked to set up or instrument an agent repository. The
@@ -74,6 +95,10 @@ agent's meaningful work.
    other operations that are not captured and wrap their shared chokepoints
    with `trace`. Prefer one wrapper at a shared dispatch boundary over many leaf
    decorations.
+   For conversational agents, wrap each user interaction in `turn()` and record
+   its answer with `set_turn_output()` / `setTurnOutput()`, or with
+   `end_turn()` / `endTurn()` from cross-process hooks, as described under
+   **Explicit conversation turns** above.
 9. Use subtraces as meaningful abstractions for child agents, delegated work,
    parallel branches, and coherent multi-step phases. Do not avoid a useful
    subtrace merely to reduce the diff, and do not duplicate framework-native
@@ -137,6 +162,14 @@ prepared. Read only the files needed for the current language and task:
   [usage guide](references/docs/sdks/typescript/use-the-sdk.md),
   [API reference](references/docs/sdks/typescript/api-reference.md), and
   [troubleshooting](references/docs/sdks/typescript/troubleshooting.md)
+- **Integrations**: [overview](references/docs/integrations/overview.md), with
+  pages for [LangChain](references/docs/integrations/langchain.md),
+  [OpenAI Agents](references/docs/integrations/openai-agents.md),
+  [Claude Code](references/docs/integrations/claude-code.md),
+  [OpenCode](references/docs/integrations/opencode.md),
+  [OpenWork](references/docs/integrations/openwork.md) and
+  [Pi](references/docs/integrations/pi.md)
+- **Judges**: [judges.md](references/docs/annotations/judges.md)
 
 For installation and SDK questions, consult these snapshots before answering.
 Do not substitute remembered APIs or hand-written installation instructions.
