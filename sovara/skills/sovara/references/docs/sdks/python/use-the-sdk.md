@@ -216,6 +216,23 @@ string for the interaction; logged input and output describe the whole trace.
 Do not nest turns in the same trace. Await tasks and consume streams before
 leaving the recording context.
 
+Record the agent's answer to a turn with `sovara.set_turn_output()` inside the
+block. Leaving the block ends the turn and sends the answer, and Sovara shows it
+after the turn's steps:
+
+```python
+import sovara
+
+with sovara_client.turn(turn_input=message):
+    reply = respond()
+    sovara.set_turn_output(reply)
+```
+
+If you record the step that produced the answer yourself, pass it as `step=`: the
+`Step` from `start_step()` or the ID `record_step()` returns. Calling
+`set_turn_output()` again replaces the answer; outside a turn it records nothing.
+A turn without an answer still ends when the block exits.
+
 ## Record calls Sovara does not capture
 
 When a model, tool or MCP call isn't captured automatically, for example a custom model
@@ -249,12 +266,15 @@ when the server fails.
 ## Share a recording across processes
 
 Agent hooks often run as separate short-lived processes. One process opens a recording
-and stores the returned handle; later ones resume it to add turns and steps; the last one
-closes it.
+and stores the returned handle; each prompt resumes it to start a turn and stores the
+turn's handle; tool calls resume the turn's handle to record steps in it; the answer ends
+the turn through the same handle; the last process closes the recording.
 
-The handle is a string that your code must keep between processes; Sovara doesn't store it
-for you. In the example, `store_privately` and `load_handle` are your own helpers, not Sovara
-functions: they save the handle to a file only the current user can read, and read it back.
+The handles are strings that your code must keep between processes; Sovara doesn't store
+them for you. In the example, `store_privately` and `load_handle` are your own helpers, not
+Sovara functions: they save a handle to a file only the current user can read, and read it
+back. Keep the recording's handle and the current turn's handle apart: a handle that carries
+a turn can't start another one.
 
 ```python
 from pathlib import Path
@@ -262,38 +282,44 @@ from pathlib import Path
 import sovara
 from sovara import SuccessOutcome, ToolCall
 
-# Your own storage for the handle (not part of Sovara).
-HANDLE_FILE = Path.home() / ".my-agent" / "sovara-handle"
+# Your own storage for the handles (not part of Sovara).
+HANDLE_DIR = Path.home() / ".my-agent"
 
 
-def store_privately(handle: str) -> None:
-    """Save the handle where only this user can read it; it contains a write token."""
-    HANDLE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    HANDLE_FILE.touch(mode=0o600)
-    HANDLE_FILE.write_text(handle)
+def store_privately(name: str, handle: str) -> None:
+    """Save a handle where only this user can read it; it contains a write token."""
+    HANDLE_DIR.mkdir(parents=True, exist_ok=True)
+    path = HANDLE_DIR / name
+    path.touch(mode=0o600)
+    path.write_text(handle)
 
 
-def load_handle() -> str:
-    """Read the handle a previous process saved."""
-    return HANDLE_FILE.read_text()
+def load_handle(name: str) -> str:
+    """Read a handle a previous process saved."""
+    return (HANDLE_DIR / name).read_text()
 
 
 # Session start
-handle = sovara.open_recording(project_name="coding-agent", name="session")
-store_privately(handle)
+store_privately("session", sovara.open_recording(project_name="coding-agent", name="session"))
 
 # Each prompt, in another process
-with sovara.resume_recording(load_handle()):
+with sovara.resume_recording(load_handle("session")):
     sovara.start_turn(turn_input=prompt)
-    store_privately(sovara.export_recording())  # The handle now carries the turn.
+    store_privately("turn", sovara.export_recording())  # This handle carries the turn.
 
 # Each tool call
-with sovara.resume_recording(load_handle()):
+with sovara.resume_recording(load_handle("turn")):
     sovara.record_step(ToolCall(name=tool, arguments=args), SuccessOutcome(output=result))
 
+# When the agent answers the prompt
+with sovara.resume_recording(load_handle("turn")):
+    sovara.end_turn(turn_output=reply)
+(HANDLE_DIR / "turn").unlink()  # The next prompt starts its turn from the session's handle.
+
 # Session end
-sovara.close_recording(load_handle())
-HANDLE_FILE.unlink()
+sovara.close_recording(load_handle("session"))
+for name in ("session", "turn"):
+    (HANDLE_DIR / name).unlink(missing_ok=True)
 ```
 
 - `open_recording(parent=handle)` opens a child trace, for example for a subagent.

@@ -104,9 +104,17 @@ await sovara_client.trace("conversation", async () => {
 ```
 
 Use the same client and do not nest turns within a trace. Rejects with `RecordingError`
-if the server does not accept the turn. Finish tasks and streams before the outer trace
-returns. See the
+if the server does not accept the turn. When the callback settles, the turn ends with the
+answer set by `setTurnOutput()`, if any; inside `withShortRetries()` the end is sent in the
+background. Finish tasks and streams before the outer trace returns. See the
 [usage guide](/sdks/typescript/use-the-sdk#explicit-conversation-turns) for examples.
+
+## `setTurnOutput(turnOutput, { step? })`
+
+Sets the bound turn's answer, sent unchanged when the turn ends. `turnOutput` is a string or
+`undefined`; `step` is the step that produced the answer: a `Step` or the ID `recordStep()`
+resolves to. A later call replaces the answer. Outside a turn it records nothing. Throws
+`SovaraConfigError` for an invalid argument.
 
 ## `trace(fn, options?)`
 
@@ -300,7 +308,8 @@ Share one recording between processes, such as an agent's hooks.
 | `openRecording({ parent, name?, lessonScope?, fetch? })` | Open a child trace under the parent handle's turn. |
 | `resumeRecording(handle, fn, { fetch? })` | Run `fn` with the handle's recording, turn and lesson scope bound. Sends nothing and does not close the recording. |
 | `startTurn(turnInput?)` | Start a turn in the bound recording; it stays bound for the rest of the callback. Resolves to the turn ID, or `null` without a recording. |
-| `exportRecording()` | A handle for the bound recording and its current turn, or `null`. Export again after `startTurn()` to pass the turn on. |
+| `endTurn(turnOutput?, { step? })` | End the turn `startTurn()` bound, possibly in another process that resumed its handle, with the agent's answer; without `turnOutput`, an answer set with `setTurnOutput()` is kept. The turn leaves the binding, so `startTurn()` can start the next one. Rejects with `SovaraConfigError` inside `sovara_client.turn()`, which ends its own turn. |
+| `exportRecording()` | A handle for the bound recording and its current turn, or `null`. Export again after `startTurn()` or `endTurn()` to pass the change on. |
 | `getTraceId()` | The bound recording's trace ID, whichever client or handle bound it. |
 | `closeRecording(handle, { fetch? })` | Close the recording. Closing again with the same handle succeeds for 24 hours. |
 

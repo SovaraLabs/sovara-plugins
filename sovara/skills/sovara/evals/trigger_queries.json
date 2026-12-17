@@ -145,6 +145,12 @@
       "query": "Explain INNER JOIN versus LEFT JOIN using a fictional example and general SQL knowledge only.",
       "should_trigger": false,
       "rationale": "General SQL instruction needs neither internal knowledge nor agent inspection."
+    },
+    {
+      "id": "trig-25",
+      "query": "can we get an alert whenever our support agent issues a refund without checking with a supervisor first? we already record its runs",
+      "should_trigger": true,
+      "rationale": "Judge setup over recorded agent runs, without naming Sovara or judges."
     }
   ]
 }

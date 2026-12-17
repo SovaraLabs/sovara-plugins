@@ -124,8 +124,8 @@ Install `@sovara/sdk` in the Node.js project where your agent runs.
 
 ## API keys
 
-Create keys in **Settings → Project access → Project API Keys** or
-**Settings → Sovara API Keys**. Keys cover their project or organization;
+Create keys under **Settings → API keys**, in a project's settings for that
+project or in the organization's settings. Keys cover their project or organization;
 admins manage them, and members can view their metadata.
 
 Choose recording permissions and an optional expiry. Organization keys allow

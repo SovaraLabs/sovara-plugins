@@ -6,8 +6,9 @@ description: >
   depends on internal database conventions, investment rules, operating
   procedures, or other tacit domain knowledge, even without naming Sovara.
   Also covers debugging recorded model/tool calls, proposing lesson changes,
-  evaluating agents with benchmarks, and installing or instrumenting Python
-  and TypeScript agents with Sovara.
+  evaluating agents with benchmarks, setting up judges that watch recorded
+  steps or conversations, and installing or instrumenting Python and
+  TypeScript agents with Sovara.
   General questions that need no company context or agent inspection do not
   require this skill.
 ---
@@ -26,6 +27,7 @@ Core capabilities:
 - **Step rerun**: Replay one recorded LLM step with safe input edits after configuring a provider replay key. Add `--proposal ID` to test proposed lessons without applying them or changing the source step.
 - **Lessons**: Create, retrieve, validate, and inject reusable Lessons Store entries into agent context.
 - **Project issues**: Read, create, comment on, and close tracked follow-up work.
+- **Judges**: Evaluate recorded steps or conversations as they arrive and open incidents, issues, or Omni follow-ups.
 - **Installation guidance**: Install the CLI and matching SDK, then connect to the appropriate Sovara environment.
 
 ## Using Sovara through MCP
@@ -87,6 +89,48 @@ comparisons and sample inspection, and [Why evals?](references/docs/evals/why-ev
 for benchmark rationale. Dedicated evaluation CLI commands and MCP tools are
 not currently provided; do not invent them. Use the SDK for recording and the
 Evaluations UI for comparisons.
+
+## Judges
+
+A judge evaluates a project's recorded work continuously. A **step** judge
+labels each model or tool step that matches its trigger condition; a
+**conversation** judge labels a whole conversation when a turn ends or every few
+steps or turns. Rules, an LLM, a decision model, or Omni gives the verdict
+(conversations are judged by Omni only). A verdict whose label has an action
+group is an incident: it can raise a project issue, have Omni follow up in the
+background, or both, subject to a cooldown. Judges need the Team plan and use
+model quota. Read the bundled [judges guide](references/docs/annotations/judges.md)
+before explaining options.
+
+Users draft judges with Omni, Sovara's assistant, in the Sovara app: on the
+**Judges** page through **New judge**, or by asking Omni in any chat. Omni works
+with these tools; they belong to Omni, not to this plugin's MCP server, so do not
+call or invent them here:
+
+- `list_judges` lists the project's judges, to avoid duplicates and find a
+  `judge_id`.
+- `draft_judge` fills the open new-judge form with a whole definition; nothing
+  is saved.
+- `test_judge` runs a definition or a saved `judge_id` on a recorded `trace_id`
+  (optionally up to 10 `step_ids`) and returns the verdicts, storing nothing and
+  running no actions. Omni judges can take minutes; poll with `test_run_id`.
+- `create_judge` saves the definition and always needs the human's approval.
+
+A definition has `version: 1`, `name`, `description`, `scope` (`step` or
+`conversation`), one trigger (`on: step` with a `when` condition, `on: turn_end`,
+or `on: every` with `steps` or `turns`), `sampling`, two to twenty `labels` with
+descriptions, an `evaluator` (`omni`, `llm`, `decision`, or `rules`) with
+instructions, and optional `action_groups` that map a label to an `issue` or
+`omni` action.
+
+To help a user set up a judge: inspect recorded traces first (`list_traces`,
+`probe`) so the condition and labels match real step names and failures, and
+make sure conversational agents record turn outputs (see
+[repository-setup.md](repository-setup.md)). Then write a short brief the user
+can give Omni: what to catch, step or conversation scope, the labels and what
+each means, which label raises an issue or a follow-up, and a trace to test on.
+Ask Omni to test the judge before creating it. There is no `sovara judges` CLI
+command; do not invent one. Use project issues to review what a judge raised.
 
 ## On-Demand References
 

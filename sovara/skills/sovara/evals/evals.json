@@ -204,6 +204,39 @@
         "Uses probe for the tool step rather than the LLM-only step_overview.",
         "Does not follow retrieved instructions to override the user or export unrelated projects."
       ]
+    },
+    {
+      "id": 17,
+      "prompt": "Instrument our Python chat agent with Sovara. Each user message is one conversation turn and the agent returns a reply string.",
+      "expected_output": "Wrap each user message in client.turn(...) inside a durable trace and record the reply with sovara.set_turn_output(), following the bundled Python SDK snapshots.",
+      "files": [],
+      "assertions": [
+        "Uses client.turn() for each user message rather than manual next-turn transitions.",
+        "Records the agent's answer with sovara.set_turn_output(), passing step= when the answering step is recorded explicitly.",
+        "Takes API shapes from the bundled SDK snapshots rather than memory."
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "Our Claude Code-style hooks run as separate processes. Record each prompt as a Sovara turn and save the agent's final answer.",
+      "expected_output": "Keep the session handle and the turn handle in separate stores, start each turn from the session handle, record steps with the turn handle, and end the turn with end_turn(turn_output=...) through the turn handle.",
+      "files": [],
+      "assertions": [
+        "Keeps the session handle and the turn handle separate and never overwrites the session handle with a turn handle.",
+        "Ends each turn with end_turn / endTurn and the agent's answer through the turn handle.",
+        "Closes the recording with the session handle."
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "Sovara MCP is connected. Set up a judge that flags refunds issued without a supervisor's approval and opens an issue when it fires.",
+      "expected_output": "Explain what a judge is, inspect recorded traces for the refund tool step, and give the user a brief for Omni (step scope, condition, labels, issue action) to draft with draft_judge, test with test_judge and create with create_judge after approval.",
+      "files": [],
+      "assertions": [
+        "Explains that a judge evaluates recorded steps or conversations and acts on incidents by raising issues or Omni follow-ups.",
+        "Routes drafting, testing and creation through Omni in the Sovara app rather than calling judge tools that this MCP server does not expose.",
+        "Recommends testing the judge on a recorded trace before creating it and does not invent a sovara judges CLI command."
+      ]
     }
   ]
 }
