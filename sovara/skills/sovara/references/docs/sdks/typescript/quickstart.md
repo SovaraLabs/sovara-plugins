@@ -10,9 +10,9 @@ Use `trace` for important custom operations that are not already captured.
 
 ## Install
 
-Use Node.js 24.22.1 or later (or a newer version if your provider packages require it) and
-[install the CLI](/cli/install), then sign in with `sovara login`. For
-a headless host, see the [API reference](/sdks/typescript/api-reference).
+Use Node.js 24.22.1 or later and
+[install the CLI](/cli/install), then sign in with `sovara login`. On a
+headless host such as a server, container or CI job, use an API key instead.
 
 Install the example's dependencies:
 
@@ -20,6 +20,24 @@ Install the example's dependencies:
 npm install @sovara/sdk @sovara/openai-agents @openai/agents zod
 npm install --save-dev tsx
 ```
+
+### Headless hosts
+
+Where you cannot run `sovara login`, [create an API key](/introduction/quickstart#api-keys)
+and set it in the environment:
+
+```bash
+export SOVARA_API_KEY="<your API key>"
+```
+
+Traces go to the hosted Sovara app at `https://app.sovara-labs.com`. If your
+organization runs its own Sovara server, also set its URL:
+
+```bash
+export SOVARA_SERVER_URL="https://sovara.example.com"
+```
+
+### Provider key
 
 Set `OPENAI_API_KEY` in the environment before running the example. The model
 calls use your provider account and incur its normal API charges.

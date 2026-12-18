@@ -28,7 +28,7 @@ import sovara
 sovara.auto_instrument()
 ```
 
-## `SovaraClient(*, project_name, api_key=None, base_url=None, agent_token=None, http_client=None, async_http_client=None)`
+## `SovaraClient(*, project_name, api_key=None, base_url=None, http_client=None, async_http_client=None)`
 
 Creates a client bound to one project name. Project admins can rename a project
 from the Sovara app; update this value when they do.
@@ -42,14 +42,14 @@ client = SovaraClient(project_name="finance-agent")
 | Parameter | Required | Purpose |
 | --- | --- | --- |
 | `project_name` | Yes | Stable project name for every top-level trace created by this client. |
-| `base_url` | No | Sovara server URL. Set this option or `SOVARA_SERVER_URL`, or use the server you signed in to with `sovara login`. For a headless host, also configure `api_key`. |
-| `api_key` | No | Project or organization API key. Defaults to `SOVARA_API_KEY`. [Create a key](/get-started/installation#api-keys). |
+| `base_url` | No | Sovara server URL. Defaults to `SOVARA_SERVER_URL`, then the server you signed in to with `sovara login`, then the hosted Sovara app (`https://app.sovara-labs.com`). On a headless host, also configure `api_key`. |
+| `api_key` | No | Project or organization API key. Defaults to `SOVARA_API_KEY`. [Create a key](/introduction/quickstart#api-keys). |
 | `http_client` | No | Caller-owned synchronous `httpx.Client`. Sovara uses it for lifecycle and runtime requests and does not close it. |
 | `async_http_client` | No | Caller-owned `httpx.AsyncClient` for `async with` traces and async methods; not closed by Sovara. |
 
 `client.close()` / `await client.aclose()` release the connections the client opened.
 
-For a remote server, pass `base_url` and `api_key` explicitly:
+For a self-hosted Sovara server, pass `base_url` and `api_key` explicitly:
 
 ```python
 import os
@@ -65,7 +65,7 @@ client = SovaraClient(
 ## `client.trace(name=None, *, trace_id=None, eval_run_id=None, capture_logs=True, lesson_scope=<inherit>)`
 
 Opens a recording session on a durable trace, usable with `with` or `async with`.
-No turn is created implicitly; work outside `turn()` remains recorded without a turn.
+Work outside `client.turn()` is recorded without a turn.
 
 ```python
 with client.trace("sync-agent"):
@@ -98,9 +98,8 @@ with client.trace("batch"):
         trace_one_sample()
 ```
 
-`name` is required. Returns `SovaraTraceContext`, supporting `with` and
-`async with`; entering it yields
-the subtrace's trace ID, or `None` in no-capture mode. Requires an enclosing trace
+`name` is required. Use it with `with` or `async with`; entering it yields the
+subtrace's trace ID, or `None` if recording is unavailable. Requires an enclosing trace
 opened by the same client.
 
 ## `client.turn(*, turn_input=None)`
@@ -108,23 +107,33 @@ opened by the same client.
 Groups one interaction in the active trace or subtrace. Supports `with` and
 `async with`, yielding the turn ID or `None` if recording is unavailable.
 `turn_input` accepts a string or `None`. Use the same client and do not nest
-turns within a trace. Entry raises `RecordingError` if the server does not accept the
-turn.
+turns within a trace. `RecordingError` is raised on entry, or on a clean exit outside
+`short_retries()`, if the server does not accept the turn.
 
 ```python
 with client.trace("conversation", trace_id="chat-123"):
     with client.turn(turn_input="Hi.") as turn_id:
         reply = respond()
+        sovara.set_turn_output(reply)
 ```
 
-Finish tasks and streams before leaving the trace. See the
-[usage guide](/sdks/python/use-the-sdk#explicit-conversation-turns) for turn examples.
+Leaving the block ends the turn with the answer set by `set_turn_output()`, if any.
+Inside `short_retries()` the end is sent in the background. Finish tasks and streams
+before leaving the trace. See the
+[usage guide](/sdks/python/use-the-sdk#conversation-turns) for turn examples.
+
+## `set_turn_output(turn_output, *, step=None)`
+
+Sets the bound turn's answer, sent unchanged when the turn ends. `turn_output` is a
+string or `None`; `step` is the step that produced the answer: a `Step` or the ID
+`record_step()` returns, and defaults to the turn's last model step. A later call
+replaces the answer. Outside a turn it records
+nothing. Raises `SovaraConfigError` for an invalid argument.
 
 ## `trace(fn=None, *, name=None, meta=None)`
 
-Wraps a sync or async function as a tool-like step. It is the only top-level
-instrumentation helper. It records a step inside the current trace and does not
-open a trace; use `client.trace()` for that.
+Wraps a sync or async function as a tool-like step in the current trace. To open a
+trace, use `client.trace()`.
 
 ```python
 from sovara import trace
@@ -170,8 +179,8 @@ Record samples with `client.trace(eval_run_id=...)`, then log results with `clie
 
 ## `client.log(*, trace_id=..., eval_run_id=..., **fields)`
 
-Logs to an explicit target, including after the recording context closes.
-No identifier is inherited from a context. Agent traces and eval runs must already exist.
+Logs to the trace or eval run you name, including after the recording context closes.
+Agent traces and eval runs must already exist.
 
 | Supplied targets | Meaning |
 | --- | --- |
@@ -185,10 +194,9 @@ accept strings; `llm_judge_is_correct` accepts a boolean. These require `trace_i
 Custom fields accept booleans, strings, finite floats, and integers from
 `-2**53` to `2**53` inclusive. Explicit `None` is invalid.
 
-Writes replace supplied fields and leave others unchanged. Logging never changes
-a trace's evaluation owner. `groundtruth` updates the trace annotation;
+Writes replace supplied fields and leave others unchanged. `groundtruth` updates the trace annotation;
 `llm_judge_is_correct` records a separate evaluation verdict.
-See [Evaluations](/evals/evals-in-sovara) for aggregate metrics and accuracy.
+See [Evaluations](/evaluate/evaluate-your-agent) for aggregate metrics and accuracy.
 On an eval sample, a numeric `latency_ms` replaces the measured runtime there.
 
 ```python
@@ -331,17 +339,18 @@ lessons are disabled. Report insertion through a model step's `execution`.
 ## Cross-process recordings
 
 Share one recording between processes, such as an agent's hooks. These are root
-functions of `sovara`; `open_recording`, `start_turn` and `close_recording` have async
-forms with an `a` prefix.
+functions of `sovara`; `open_recording`, `start_turn`, `end_turn` and `close_recording`
+have async forms with an `a` prefix.
 
 | Function | Purpose |
 | --- | --- |
-| `open_recording(*, project_name, name=None, trace_id=None, eval_run_id=None, lesson_scope=..., base_url=None, agent_token=None, http_client=None, parent=None)` | Open a recording that stays open until `close_recording()`, and return its handle. Binds nothing in the calling process. With `parent=handle`, open a child trace under that handle's turn instead (omit project, trace and connection arguments). |
-| `resume_recording(handle, *, http_client=None, async_http_client=None)` | `with` / `async with` block that binds the handle's recording, turn and lesson scope. Sends nothing on entry or exit and does not close the recording. |
+| `open_recording(*, project_name, name=None, trace_id=None, eval_run_id=None, lesson_scope=..., base_url=None, http_client=None, parent=None)` | Open a recording that stays open until `close_recording()` or 7 days without writes, and return its handle. Binds nothing in the calling process. With `parent=handle`, open a child trace under that handle's turn instead (omit project, trace and connection arguments). |
+| `resume_recording(handle, *, http_client=None, async_http_client=None)` | `with` / `async with` block that binds the handle's recording, turn and lesson scope. Leaving the block does not close the recording. |
 | `start_turn(turn_input=None)` | Start a turn in the bound recording; it stays bound for the rest of the block. Returns the turn ID, or `None` without a recording. |
-| `export_recording()` | Return a handle for the bound recording and its current turn, or `None`. Export again after `start_turn()` to pass the turn on. |
+| `end_turn(turn_output=None, *, step=None)` | End the turn `start_turn()` bound, possibly in another process that resumed its handle, with the agent's answer; without `turn_output`, an answer set with `set_turn_output()` is kept. The turn leaves the binding, so `start_turn()` can start the next one. Raises `SovaraConfigError` inside `client.turn()`, which ends its own turn. |
+| `export_recording()` | Return a handle for the bound recording and its current turn, or `None`. Export again after `start_turn()` or `end_turn()` to pass the change on. |
 | `get_trace_id()` | The bound recording's trace ID, whichever client or handle bound it. |
-| `close_recording(handle, *, http_client=None)` | Close the recording. Closing again with the same handle succeeds for 24 hours. |
+| `close_recording(handle, *, http_client=None)` | Close the recording. Closing it again with the same handle succeeds for 24 hours. |
 
 - Inside a resumed recording, use these functions and the explicit step functions.
   `client.log(trace_id=sovara.get_trace_id(), ...)` also works.
@@ -371,9 +380,10 @@ call `sovara.integration.flush_recordings(timeout)` before it exits.
 - Never raise `RecordingError`: automatic recording, `@trace`, the integration packages,
   and opening a trace (it yields `None`).
 - Raise `RecordingError`: `log`, `create_eval_run`, explicit steps, cross-process
-  functions, entering `turn()` and a clean trace exit. Catch it where the agent must keep
+  functions, `turn()` and a clean trace exit. Catch it where the agent must keep
   running.
-- `SovaraConfigError` and `CompatibilityError` always propagate.
+- `SovaraConfigError` and `CompatibilityError` always propagate, except from background sends,
+  which are only logged.
 
 ## Integrations
 
@@ -382,14 +392,8 @@ Framework integrations are separate packages; see [Integrations](/integrations/o
 `report_raised`, `json_value`, `capture_active`, `subtrace`, `log_trace_io`,
 `short_retries` and `flush_recordings`.
 
-Inside `short_retries()`, Sovara never holds up the application for long: transient failures
-are retried for 5 s, and each request gives up after 5 s, or 10 s for a step that waits for
-lessons (never later than the HTTP client's own timeout). From synchronous code, step finishes
-and recording completion are sent in the background, in order, and their failures are only
-logged; asynchronous code awaits them, since a task left on an event loop dies with it.
-`flush_recordings(timeout)` waits for background sends; call it before closing an HTTP client
-they use or before a short-lived process exits.
-
-`auto_instrument()` and the integration packages record inside `short_retries()` themselves,
-so this applies to every call they record. For example, a model call of `sovara-langchain`
-gets no lessons when retrieval takes longer than 10 s.
+Inside `short_retries()`, Sovara never holds up the application for more than a few
+seconds, and failures are only logged. A model call that waits more than 10 s for lessons
+proceeds without them. `auto_instrument()` and the integration packages record this way.
+Call `flush_recordings(timeout)` before closing an HTTP client Sovara uses or before a
+short-lived process exits.

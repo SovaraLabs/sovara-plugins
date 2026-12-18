@@ -5,7 +5,7 @@ description: Use when recording Sovara agent traces, inspecting trace steps, rea
 
 # Optimizing agents with Sovara
 
-Use this workflow to record a trace, inspect what happened, rerun one LLM step when a focused edit would answer a concrete question, label useful traces, and turn repeatable lessons into Lessons Store entries that Sovara can inject into future context.
+Use this workflow to record a trace, inspect what happened, rerun one LLM step when a focused edit would answer a concrete question, label useful traces, and turn repeatable knowledge into lessons that Sovara can inject into future context.
 
 These workflows also apply through connected MCP tools; follow the MCP guidance
 in [SKILL.md](SKILL.md) and use the advertised tool schemas. The shell examples
@@ -27,14 +27,11 @@ below are the CLI path. For exact CLI flags or output shapes, load
 
 Read these once before working through the rest of this file. They defy reasonable assumptions and cause most failed traces.
 
-- **`sovara record` is passive.** It runs the exact command after `--`, then
-  prints metadata for the top-level trace created by the SDK. It does not
-  instrument code, choose a project, or configure the trace. Use it when you need
-  the trace ID for CLI inspection; do not present it as the application's normal
-  run command.
+- **Run the agent with its normal command.** Do not use the deprecated `sovara record`
+  wrapper. Find the trace ID with `sovara traces` or from the SDK trace context.
 - **`--preview` is for selected step snapshots.** Use it with `--step` or `--steps` when you need truncated payloads instead of the full values.
-- **Use step refs, not node UUIDs.** Step refs are the visible handles from probe output; raw step UUIDs are internal debugging IDs.
-- **Step rerun needs a project replay key.** Use `sovara replay-keys set <provider> --project-id PROJECT --api-key-env <ENV_VAR>` or `--api-key-stdin`; never pass raw API keys as command-line arguments or write them into prompts.
+- **Use step refs, not step UUIDs.** Step refs such as `3.2` are the handles probe output shows.
+- **Step rerun needs a provider replay key.** The key is saved as the organization's shared key for that provider, which Sovara also uses for its own calls to that provider in projects without their own key. Have the user put it in a variable named for Sovara, such as `SOVARA_REPLAY_ANTHROPIC_KEY`, then run `sovara replay-keys set <provider> --project-id PROJECT --api-key-env <ENV_VAR>` or use `--api-key-stdin`. Do not read the provider's usual variable, such as `ANTHROPIC_API_KEY`, and never pass raw API keys as command-line arguments or write them into prompts.
 - **`sovara rerun` is for LLM calls only.** Inspect tool calls and custom traced functions with `probe`; rerun the full agent when behavior depends on external tool state.
 - **Select a trace by its displayed ID or a unique prefix.** Include `--project-id PROJECT` when using your own SDK identifier.
 - **SDK code owns project identity.** The CLI and working directory do not select a project. Read the matching bundled SDK usage guide for the current client contract.
@@ -44,29 +41,16 @@ Read these once before working through the rest of this file. They defy reasonab
 
 ## Record Traces
 
-Instrument the agent with the matching SDK first and run it normally. When the
-current task needs terminal trace metadata for CLI inspection, use the optional
-language-neutral record wrapper:
+Instrument the agent with the matching SDK first and run it with its normal
+command. Then find the new trace:
 
 ```bash
-sovara record -- python agent.py
-sovara record -- uv run python -m module.support_agent --ticket-id 42
+sovara traces --project-id PROJECT --name "<trace name>" --limit 5
 ```
 
-For parallel jobs, invoke `sovara record` separately for each process. Each
-process must create its own SDK trace:
-
-```bash
-for i in 0 1 2 3; do
-  sovara record -- python -m module.support_agent --ticket-id "$i" &
-done
-wait
-```
-
-The wrapper returns the child exit code and prints JSON with `status`,
-`exit_code`, `duration_seconds`, and `trace_observed`. When an SDK trace was
-observed it also includes `trace_id`, project metadata, and `inspect_command`.
-Without an SDK-created trace, `trace_observed` is false.
+The newest trace is listed first. When several agents record to the project at
+once, rely on the trace ID instead: the SDK trace context yields it (`with client.trace(...) as trace_id`
+in Python, `getTraceId()` in TypeScript), which the agent can print or log.
 
 ## Inspect Traces
 
@@ -118,7 +102,7 @@ the supplementary user message containing lessons applied to that step. Use a
 targeted key regex when you only need one input field.
 
 Use `step-overview` for a semantic summary of an LLM step. It uses the configured
-Fast Helper Model and may consume model quota; inspect tool steps with `probe`.
+Fast Model and may consume model quota; inspect tool steps with `probe`.
 
 ```bash
 sovara step-overview <trace_id_or_prefix> --step 2
@@ -141,12 +125,13 @@ sovara probe <trace_id_or_prefix>
 sovara probe <trace_id_or_prefix> --step <step_ref> --input --key-regex "body"
 ```
 
-Configure the provider replay key if it is not already saved:
+Configure the provider replay key if it is not already saved. Sovara saves it as the
+organization's shared key for that provider; the user sets it in a variable named for Sovara:
 
 ```bash
 sovara replay-keys list --project-id PROJECT
-sovara replay-keys set anthropic --project-id PROJECT --api-key-env ANTHROPIC_API_KEY
-sovara replay-keys set palantir --project-id PROJECT --api-key-env TWG_PALANTIR_TOKEN
+sovara replay-keys set anthropic --project-id PROJECT --api-key-env SOVARA_REPLAY_ANTHROPIC_KEY
+sovara replay-keys set palantir --project-id PROJECT --api-key-env SOVARA_REPLAY_PALANTIR_TOKEN
 ```
 
 Then rerun the LLM step:
@@ -206,14 +191,13 @@ sovara traces --project-id "support-agent" --tag-id <tag_id> --code-version <sho
 sovara traces --project-id "support-agent" --annotation needed --sort failureScore --dir desc --failure-min 0.5
 ```
 
-Use `--offset` for the next page. Trace filters include failure/novelty score,
-analysis state, tag, runtime, timestamp, and free-text query; annotated lists
-also accept `--label up,down`.
+Use `--offset` for the next page. Trace filters include failure score, tag,
+runtime, timestamp, and free-text query; annotated lists also accept
+`--label up,down`. The failure score is the built-in Failure resemblance judge's
+estimate of how closely the trace repeats the project's issues.
 
-Completed traces participate automatically; never enqueue or dismiss them.
 A trace is annotated when it has ground truth or a thumbs-up. Do not fabricate
-expected text merely to mark a successful trace as annotated. Request deep analysis
-with `sovara traces analyze TRACE` when needed, then inspect its result.
+expected text merely to mark a successful trace as annotated.
 
 Inspect before annotating:
 
@@ -223,13 +207,7 @@ sovara probe <trace_id_or_prefix>
 sovara probe <trace_id_or_prefix> --step 2 --preview
 ```
 
-Start with `traces inspect` when a recommendation exists. Use its
-`analysis` verdict and the exact `trace_id`, `step_uuid`, `step_ref`, `field`, and
-`chunk_index` locators in `evidence.adjudication_pairs`,
-`evidence.top_failure_evidence`, and `evidence.most_novel_evidence` to choose
-targeted `probe` reads. A null
-`failure_embedding_artifact` means the pair was not adjudicated; it is not a
-negative verdict.
+Start with `traces inspect`, then `probe` the steps you need to judge the label.
 
 Write direct annotations only when the label is clear:
 
@@ -259,14 +237,16 @@ tracing contract and syntax.
 
 ## Project Issues
 
-Use project issues for concrete follow-up work, not as a substitute for reusable
-lessons. Read existing issues before creating a possible duplicate. Create,
+Use project issues to record what the agent does wrong, not as a substitute for
+reusable lessons. Read existing issues before creating a possible duplicate. An
+issue's `--issue` text says what goes wrong; `--when` optionally says in which
+situations. Create,
 comment on, or close an issue only when the human clearly asks for that mutation.
 
 ```bash
 sovara issues list --project-id PROJECT_SELECTOR --status open --query "retry"
 sovara issues get 42 --project-id PROJECT_SELECTOR
-sovara issues create --project-id PROJECT_SELECTOR --title "Retry behavior is unclear" --body "See #17."
+sovara issues create --project-id PROJECT_SELECTOR --title "Timeouts are retried forever" --issue "The agent retries a timed-out call until the run is cancelled." --when "A tool call times out."
 sovara issues comment 42 --project-id PROJECT_SELECTOR --body "Reproduced in the latest trace."
 sovara issues close 42 --project-id PROJECT_SELECTOR
 ```
@@ -339,4 +319,4 @@ See the lessons CLI reference for structural edits, comments, and corpus history
   in the Sovara app needs the same change; use the matching bundled SDK
   troubleshooting snapshot for exact configuration.
 - **CLI missing**: If `error: Failed to spawn: sovara` or `sovara: command not found` appears, install the Sovara CLI and confirm it is on `PATH`.
-- **Module missing during record**: Install the module into the same virtual environment used by `sovara record`, or invoke the venv's Python directly after `--`.
+- **Module missing**: Run the agent with the virtual environment it normally uses, for example the venv's own `python`.

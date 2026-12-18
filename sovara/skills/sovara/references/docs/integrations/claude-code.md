@@ -3,11 +3,6 @@ title: "Claude Code"
 description: "Bring your team's domain knowledge into Claude Code and review agent sessions together with Sovara."
 ---
 
-Sovara helps teams manage domain knowledge and put it to work in AI agents.
-Capture business rules, expert guidance, and lessons from experience in a shared
-knowledge base. Deliver relevant knowledge to agents as they work, review how
-they use it, and improve it together.
-
 The Sovara plugin for Claude Code does two things:
 
 - **Records sessions** in Sovara: your prompts, every tool call (inputs, outputs and errors) and
@@ -20,9 +15,10 @@ The Sovara plugin for Claude Code does two things:
 - Claude Code
 - Python 3.10+ (`uv` or `pip`) or Node.js 24.22.1+
 - A Sovara account, and your organization's Sovara URL if you use a dedicated deployment
-- To use lessons, an organization admin must configure models under **Settings → Tooling models**,
-  at least the **Fast Model** used by the default **Accuracy** retrieval setting. Retrieval
-  warnings call it *Fast Helper Model*. Without it, sessions are still recorded but lessons are
+- To use lessons, an organization admin must configure models under **Settings → Models**,
+  at least the **Fast Model** or **Smart Model**. The project's **Retrieval** setting
+  (Balanced by default) picks lessons and falls back to the other model. Without either,
+  sessions are still recorded but lessons are
   not added to prompts.
 
 ## Set up
@@ -38,7 +34,7 @@ The Sovara plugin for Claude Code does two things:
     ```
   </Step>
   <Step title="Sign in to Sovara">
-    [Install the Sovara CLI](/get-started/installation), then sign in and check the connection:
+    [Install the Sovara CLI](/introduction/quickstart), then sign in and check the connection:
 
     ```sh
     sovara login        # or: sovara login --url <your Sovara URL>
@@ -48,8 +44,8 @@ The Sovara plugin for Claude Code does two things:
 
     The plugin uses this sign-in, so you don't need an API key on your workstation. In headless
     environments, set `SOVARA_SERVER_URL` and `SOVARA_API_KEY` instead. A project API key records
-    only to its existing project; to have projects created on first use, use an organization
-    API key.
+    only to its own project. With an organization API key, the project must already exist: create
+    it in the web app or with `sovara projects create`.
   </Step>
   <Step title="Install the plugin">
     Choose whether to record one repository or every Claude Code session on your machine.
@@ -60,7 +56,7 @@ The Sovara plugin for Claude Code does two things:
 
         ```sh
         claude plugin marketplace add SovaraLabs/sovara-claude-code
-        claude plugin install sovara-recording@sovara-claude-code --scope project
+        claude plugin install sovara@sovara-claude-code --scope project
         ```
 
         This writes `.claude/settings.json`; commit it to share the setup with your team. Each
@@ -73,7 +69,7 @@ The Sovara plugin for Claude Code does two things:
 
         ```text
         /plugin marketplace add SovaraLabs/sovara-claude-code
-        /plugin install sovara-recording@sovara-claude-code
+        /plugin install sovara@sovara-claude-code
         ```
 
         <Note>
@@ -84,7 +80,7 @@ The Sovara plugin for Claude Code does two things:
     </Tabs>
 
     Restart Claude Code so the hooks take effect. To stop recording, run
-    `/plugin uninstall sovara-recording@sovara-claude-code`, or remove the plugin entry from
+    `/plugin uninstall sovara@sovara-claude-code`, or remove the plugin entry from
     `.claude/settings.json` for a project-scoped install.
   </Step>
 </Steps>
@@ -167,5 +163,5 @@ not available on their steps.
 | Symptom | Check |
 | --- | --- |
 | No traces appear | Run `sovara status` and `sovara projects`. If the sign-in expired or points to the wrong server, run `sovara login` again. Restart Claude Code after installing the plugin, and make sure `sovara-claude-code` is on your `PATH` (`which sovara-claude-code` on macOS and Linux, `where sovara-claude-code` on Windows). |
-| Lessons are never used | Run `sovara lessons retrieve --project-id <project> "<your prompt>"`. A *required retrieval models have not been verified* warning means an admin must configure **Settings → Tooling models**. Also check that **Automatic lesson injection** is on in the project's **Settings → Lessons**, and that the lesson's proposal was applied to production. If retrieval returns no lessons and no warning, broaden the lesson's **When to use** description. |
+| Lessons are never used | Run `sovara lessons retrieve --project-id <project> "<your prompt>"`. A *Lesson injection skipped because no text generation model is set up* warning means an admin must set up a model under **Settings → Models**. Also check that **Automatic lesson injection** is on in the project's **Settings → Lesson retrieval**, and that the lesson's proposal was applied to production. If retrieval returns no lessons and no warning, broaden the lesson's **When to use** description. |
 | Traces land in the wrong project | Set `SOVARA_PROJECT=<project-name>` before starting Claude Code. |

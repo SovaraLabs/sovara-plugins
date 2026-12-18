@@ -14,9 +14,8 @@ Code can inspect and annotate a relevant trace, confirm ground truth with you,
 decide whether a lesson is appropriate, attach provenance, and test retrieval
 and behavior. The commands below are for managing lessons directly.
 
-Every `sovara lessons` subcommand requires `--project-id`. The
-selector accepts a full project ID, an unambiguous ID prefix, or an exact
-project name. Examples below use a shell variable to keep commands readable:
+Every `sovara lessons` subcommand requires `--project-id`. The examples use a shell
+variable for it:
 
 ```bash
 PROJECT=support-agent
@@ -126,8 +125,9 @@ sovara lessons proposals apply <proposal-id> --project-id "$PROJECT"
 ```
 
 Review saves model feedback without publishing and may incur provider charges.
-Apply publishes saved changes to the production lesson corpus; review is advisory
-and unresolved merge conflicts block publication. Apply only after the user approves publication.
+Apply publishes the saved changes to production; resolve merge conflicts first. When
+an assistant runs these commands, it should apply a proposal only when you ask it to
+publish.
 
 Pass `--expected-revision <revision-id>` from a prior read to guard an edit or
 proposal action. Apply and conflict resolution also accept

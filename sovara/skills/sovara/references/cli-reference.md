@@ -18,8 +18,7 @@ Every command and subcommand accepts `-h` and `--help` for its exact usage and f
 
 ## Project Scope
 
-SDK code owns project identity. The CLI does not infer project scope from the
-working directory. Use the bundled
+The project is set by the `SovaraClient` in SDK code. Use the bundled
 [Python usage guide](docs/sdks/python/use-the-sdk.md) or
 [TypeScript usage guide](docs/sdks/typescript/use-the-sdk.md) for the current
 client contract.
@@ -158,7 +157,7 @@ that subtrace. This works at arbitrary depth (`6`, `6.3`, `6.3.2`).
 usage: sovara step-overview <trace-id> [--project-id PROJECT] --step <step-ref>
 ```
 
-Uses Sovara's Fast Helper Model for compact semantic summaries of LLM steps and
+Uses Sovara's Fast Model for compact semantic summaries of LLM steps and
 may consume model quota. Use `sovara probe <trace_id> --step <step_ref> --preview`
 for tool steps or when the model is not configured.
 
@@ -242,14 +241,17 @@ Examples:
 
 ```bash
 sovara replay-keys list --project-id PROJECT
-sovara replay-keys set anthropic --project-id PROJECT --api-key-env ANTHROPIC_API_KEY
-sovara replay-keys set palantir --project-id PROJECT --api-key-env TWG_PALANTIR_TOKEN
-printf '%s' "$OPENAI_API_KEY" | sovara replay-keys set openai --project-id PROJECT --api-key-stdin
+sovara replay-keys set anthropic --project-id PROJECT --api-key-env SOVARA_REPLAY_ANTHROPIC_KEY
+sovara replay-keys set palantir --project-id PROJECT --api-key-env SOVARA_REPLAY_PALANTIR_TOKEN
+printf '%s' "$SOVARA_REPLAY_OPENAI_KEY" | sovara replay-keys set openai --project-id PROJECT --api-key-stdin
 sovara replay-keys unset anthropic --project-id PROJECT
 ```
 
-Never recommend passing raw provider keys as command-line arguments. Use env or
-stdin so keys do not land in shell history.
+Sovara saves a replay key as the organization's shared key for that provider, used for
+step reruns and for Sovara's own calls to it in projects without their own key. Have the user put
+each key in a variable named for Sovara, such as `SOVARA_REPLAY_ANTHROPIC_KEY`, rather
+than reading the provider's usual variable. Never recommend passing raw provider keys
+as command-line arguments. Use env or stdin so keys do not land in shell history.
 
 ## Annotations
 
@@ -264,32 +266,24 @@ sovara traces annotate <trace_id_or_prefix> --label success
 sovara traces annotate <trace_id_or_prefix> --label failure --groundtruth "<expected outcome>" --steps 6.3.1,6.3.2
 ```
 
-Queue responses preserve failure/novelty scores, tags, analysis statuses, and
+Queue responses preserve failure scores, tags, analysis statuses, and
 `distinct_code_versions`. Filters cover paging, name/trace ID, text query, time,
-runtime, code version, failure/novelty score, analysis state, and tag IDs.
+runtime, code version, failure score, and tag IDs. `--sort judge:<judge-id>`
+orders traces by a scored judge.
 Annotated lists additionally accept `--label up,down`. Failure
 annotations require `--groundtruth`; pass `--steps` to persist focused evidence
 by step ref.
 
-`traces inspect` returns the complete trace-annotation response. Read the
-`recommendation` field for the `AnnotationRecommendation` object, or `null` when
-no recommendation exists. Read its `analysis` for the deep-analysis verdict,
-`evidence.adjudication_pairs` for completed artifact checks,
-`evidence.top_failure_evidence` for closest retained failure matches, and
-`evidence.most_novel_evidence` for novel chunks. Each chunk locator includes
-`trace_id`, `step_uuid`, display `step_ref`, `field`, and zero-based `chunk_index`.
-`failure_embedding_artifact` is `true` for an artifact, `false` for a completed
-verdict that retained the pair as plausible failure evidence, and `null` when
-the pair was not checked.
-
-Completed traces participate automatically. Use `sovara traces analyze TRACE` for
-explicit deep analysis and `sovara traces unannotate TRACE` to clear a saved label
-and ground truth.
+`traces inspect` returns the complete trace-annotation response. Its
+`recommendation` field holds the trace's state, label, ground truth and
+`failure_score` from the built-in Failure resemblance judge, or `null` when the
+trace has no annotation record. Use `sovara traces unannotate TRACE` to clear a
+saved label and ground truth.
 
 ## Project Issues
 
 ```text
-usage: sovara issues {list,get,create,comment,close} ...
+usage: sovara issues {list,get,create,comment,close,delete} ...
 ```
 
 Every issue command requires `--project-id`. Reference arguments
@@ -300,9 +294,10 @@ sovara issues list --project-id PROJECT_SELECTOR [--status open|closed]
                    [--view all|assigned|created] [--query TEXT]
                    [--limit N] [--offset N]
 sovara issues get 42 --project-id PROJECT_SELECTOR
-sovara issues create --project-id PROJECT_SELECTOR --title "Retry behavior is unclear" [--body "See #17."]
+sovara issues create --project-id PROJECT_SELECTOR --title "Timeouts are retried forever" --issue "The agent retries a timed-out call until the run is cancelled." [--when "A tool call times out."]
 sovara issues comment 42 --project-id PROJECT_SELECTOR --body "Reproduced in the latest trace."
 sovara issues close 42 --project-id PROJECT_SELECTOR
+sovara issues delete 42 --project-id PROJECT_SELECTOR
 ```
 
 `list` defaults to open issues in the `all` view. Search covers issue titles
@@ -505,8 +500,7 @@ the day the schedule is set:
 Creation enables the
 schedule unless `--enabled=false` is supplied. Use `--thinking-level` to select a
 supported reasoning level (default `medium`). Every execution starts a fresh
-conversation and reuses that automation’s files. The deprecated
-`--remember-previous-traces` flag is accepted but ignored.
+conversation and reuses that automation’s files.
 
 Updates change only explicitly supplied options. Mutations fetch the current
 revision before applying the change; provide `--expected-revision N` to require a
