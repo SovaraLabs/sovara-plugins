@@ -33,7 +33,7 @@ and MCP calls.
 | --- | --- | --- |
 | LangChain / LangGraph | `sovara-langchain` | `@sovara/langchain` |
 | OpenAI Agents SDK | `sovara-openai-agents` | `@sovara/openai-agents` |
-| Claude Code | `sovara-claude-code` | `@sovara/claude-code` |
+| Claude Code | Sovara plugin | Sovara plugin |
 | OpenCode, OpenWork | none | `@sovara/opencode` |
 | Pi | none | `@sovara/pi` |
 

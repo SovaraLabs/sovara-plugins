@@ -1,7 +1,7 @@
 {
   "name": "sovara",
-  "version": "0.1.5",
-  "description": "Domain knowledge management and agent observability",
+  "version": "0.2.0",
+  "description": "Domain knowledge management and agent observability: Sovara's tools and skill, and recording of Claude Code sessions with the lessons that apply to each prompt",
   "author": {
     "name": "Sovara Labs Inc.",
     "url": "https://sovara-labs.com"
@@ -9,5 +9,14 @@
   "homepage": "https://docs.sovara-labs.com",
   "mcpServers": "./.mcp.json",
   "license": "MIT",
-  "privacyPolicyUrl": "https://sovara-labs.com/legal/privacy-policy"
+  "privacyPolicyUrl": "https://sovara-labs.com/legal/privacy-policy",
+  "userConfig": {
+    "api_key": {
+      "type": "string",
+      "title": "Sovara API key",
+      "description": "Records Claude Code sessions in Sovara. Create an organization key with Create projects under Settings > Access tokens. Used when SOVARA_API_KEY isn't set; leave empty to use `sovara login`.",
+      "sensitive": true,
+      "required": false
+    }
+  }
 }
