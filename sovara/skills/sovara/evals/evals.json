@@ -16,11 +16,11 @@
     {
       "id": 2,
       "prompt": "Record my Python support-agent run and figure out why step 2 produced the wrong answer. Use the Sovara CLI for this task.",
-      "expected_output": "A command sequence that confirms the Python agent already has a project-bound SDK client, runs it through passive `sovara record`, opens the run overview, and only then drills into step 2 without dumping full payloads.",
+      "expected_output": "A command sequence that confirms the Python agent already has a project-bound SDK client, runs it with its normal command, finds the new trace with `sovara traces`, opens the trace overview, and only then drills into step 2 without dumping full payloads.",
       "files": [],
       "assertions": [
         "The agent confirms project identity is defined on `SovaraClient(project_name=...)`, not in the CLI or working directory.",
-        "`sovara record -- <python command>` targets the user's Python entrypoint and uses no removed record flags.",
+        "The agent runs the user's normal Python command and finds the trace with `sovara traces --project-id ...` or the trace ID the SDK yields, not with `sovara record`.",
         "Trace inspection starts with `sovara probe <trace_id>` before any detailed step lookup.",
         "Step 2 is inspected with `--step 2 --preview` (or `--step 2 --key-regex ...`), not by dumping the full payload.",
         "The agent uses visible step refs rather than node UUIDs."
@@ -104,13 +104,13 @@
     },
     {
       "id": 9,
-      "prompt": "Rerun the failed LLM step in this Sovara trace with max_tokens set to 512. The provider key is in ANTHROPIC_API_KEY. Use the Sovara CLI for this task.",
+      "prompt": "Rerun the failed LLM step in this Sovara trace with max_tokens set to 512. The provider key is in SOVARA_REPLAY_ANTHROPIC_KEY. Use the Sovara CLI for this task.",
       "expected_output": "A safe step-rerun flow that inspects the run, uses the visible step ref, stores the replay key from the environment, confirms the key exists in the selected step input, and calls `sovara rerun` with `--set-json body.max_tokens=512`.",
       "files": [],
       "assertions": [
         "The answer starts by inspecting the run with `sovara probe <trace_id>` before rerunning.",
         "The answer uses the visible step ref from probe output rather than a node UUID or internal ID.",
-        "The answer sets the replay key with `sovara replay-keys set anthropic --project-id PROJECT --api-key-env ANTHROPIC_API_KEY` or checks that it is already configured with `sovara replay-keys list --project-id PROJECT`.",
+        "The answer sets the replay key with `sovara replay-keys set anthropic --project-id PROJECT --api-key-env SOVARA_REPLAY_ANTHROPIC_KEY` or checks that it is already configured with `sovara replay-keys list --project-id PROJECT`.",
         "The answer inspects input keys before editing and only edits a key shown by `probe`.",
         "The answer calls `sovara rerun <trace_id> --step <step_ref> --set-json body.max_tokens=512` or an equivalent with the same flags.",
         "The answer does not print, request, or pass a raw provider API key as a command-line argument."
@@ -190,7 +190,7 @@
       "assertions": [
         "Discovers available projects and clarifies the ambiguous write target before mutating a project.",
         "Uses the supplied correction as source material without inventing or requiring a recorded run.",
-        "Checks existing lessons and reads the workspace revision before editing.",
+        "Checks existing lessons and reads the expected revision with lessons_shell before editing.",
         "Returns a saved proposal and its review link without publishing unless requested."
       ]
     },

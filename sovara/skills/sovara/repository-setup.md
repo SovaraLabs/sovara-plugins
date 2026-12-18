@@ -21,13 +21,11 @@ to understand:
 - Do not manually wrap framework-native subagents that Sovara already records
   automatically.
 
-### Explicit conversation turns
+### Conversation turns
 
-Current SDKs separate recording lifetime from logical interactions. `trace()`
-records work without an implicit turn; declare meaningful conversation sections
-with scoped `client.turn(...)` using the matching Python or TypeScript reference.
-Use the same `trace_id` for durable conversations. Do not introduce
-manual next-turn transitions or duplicate subagent instrumentation. Finish tasks
+Declare each conversation interaction with a scoped `client.turn(...)` inside the
+trace, using the matching Python or TypeScript reference. Use the same `trace_id`
+for durable conversations. Do not duplicate subagent instrumentation. Finish tasks
 and streams before closing the outer recording.
 
 ## Setup workflow
@@ -47,11 +45,11 @@ agent's meaningful work.
    run `sovara setup` recursively; install the CLI and continue this workflow.
 3. Run `sovara status`. If it succeeds, keep using the configured server and
    do not sign in to another one. If it fails, read the bundled release snapshot
-   of the general [installation guide](references/docs/get-started/installation.md),
+   of the general [installation guide](references/docs/introduction/quickstart.md),
    inspect existing Sovara URLs and SDK configuration, and sign in with
    `sovara login` (`--url <url>` for enterprise deployments), or configure the SDK
    with `SOVARA_SERVER_URL` and `SOVARA_API_KEY` for a headless host. Follow the
-   [API-key guide](references/docs/get-started/installation.md#api-keys) for key
+   [API-key guide](references/docs/introduction/quickstart.md#api-keys) for key
    scope and role selection. Ask for a URL only when an enterprise deployment
    is intended and its URL cannot be determined from existing context.
 4. Read the matching bundled SDK quickstart, usage guide, and API reference
@@ -59,8 +57,7 @@ agent's meaningful work.
    of truth for the released SDK contract. Read the matching troubleshooting
    snapshot only when setup or recording fails.
 5. Determine one stable project name from repository context. Ask the user only
-   when there is no defensible choice. Project identity belongs in SDK code,
-   never in the working directory or `sovara record`.
+   when there is no defensible choice. Set it in the SDK client.
 6. Install the matching SDK using the repository's existing dependency
    workflow. Do not replace package managers or reorganize the application.
 7. Add a project-bound SDK entrypoint around every user-visible agent
@@ -82,10 +79,9 @@ agent's meaningful work.
    and concurrency. Use the SDK's context-propagation helper where the language
    guide requires it.
 11. Run the existing free tests and the agent's normal command. Ask before any
-   verification that makes a paid external API call. When you need the trace ID
-   for CLI inspection, you may use `sovara record -- <normal-agent-command>`
-   during verification. Do not present this optional CLI wrapper as the
-   application's normal run command.
+   verification that makes a paid external API call. Find the new trace with
+   `sovara traces --project-id PROJECT --name "<trace name>" --limit 5`, newest first.
+   Do not use the deprecated `sovara record` wrapper.
 12. Inspect the trace with `sovara probe <trace-id>` or, when your own trace identifier
     is the available handle, `sovara probe <your-trace-id> --project-id PROJECT`. Verify that the important LLM
     calls, tool calls, subtraces, inputs, and outputs are visible and correctly
@@ -110,14 +106,11 @@ require `--project-id`. Selectors may
 be a full ID, an unambiguous ID prefix, or an exact project name.
 Commands that target one trace take its trace ID or an unambiguous prefix; with
 `--project-id PROJECT` they also take your own identifier.
-Use `sovara traces inspect <trace-id>` to retrieve the complete trace-annotation
-response before deciding which evidence to probe. Its `recommendation` field is
-null when no recommendation exists.
+Use `sovara traces inspect <trace-id>` to read a trace's annotation and Failure
+resemblance score before deciding which steps to probe.
 
-Annotation status is derived from ground truth or a thumbs-up. Completed traces
-participate automatically; do not enqueue or dismiss them. Use `traces annotate`
-for success or corrected failure, `traces analyze` for explicit deep analysis, and
-`traces unannotate` to clear both label and ground truth when requested. Read the
+A trace is annotated once it has ground truth or a thumbs-up. Use `traces annotate`
+for success or corrected failure and `traces unannotate` to clear both label and ground truth when requested. Read the
 [trace annotation guide](references/docs/cli/annotations.md) for this workflow.
 
 ## Bundled documentation
@@ -125,7 +118,7 @@ for success or corrected failure, `traces analyze` for explicit deep analysis, a
 These files are generated byte-for-byte from `/docs` when a Sovara release is
 prepared. Read only the files needed for the current language and task:
 
-- **General installation**: [installation.md](references/docs/get-started/installation.md)
+- **General installation**: [quickstart.md](references/docs/introduction/quickstart.md)
   — load when the user asks about installation choices or `sovara status`
   cannot reach the configured environment.
 - **CLI installation**: [install.md](references/docs/cli/install.md)

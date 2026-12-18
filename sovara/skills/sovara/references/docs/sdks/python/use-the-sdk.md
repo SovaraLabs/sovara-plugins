@@ -5,7 +5,7 @@ description: "Understand project clients, traces, steps, subtraces, metadata, an
 
 <script src="/assets/sdk-nav.js"></script>
 
-## The ownership model
+## The client
 
 The Python SDK exposes two top-level building blocks:
 
@@ -19,7 +19,6 @@ sovara_client = SovaraClient(project_name="support-agent")
 ```
 
 All trace, subtrace, logging, lesson, and control operations go through that client.
-The project is not inferred from the working directory.
 
 ## Turn on automatic recording
 
@@ -37,13 +36,28 @@ Inside a trace, it records:
 - MCP client calls
 - Google ADK tools
 
+Model APIs recorded automatically:
+
+| Provider | APIs |
+| --- | --- |
+| OpenAI and OpenAI-compatible servers | Chat Completions (`/v1/chat/completions`), Responses (`/v1/responses`) |
+| Anthropic | Messages |
+| Google Gemini API | `generateContent`, `streamGenerateContent`, Interactions (`interactions.create`), OpenAI-compatible endpoint |
+| Google Vertex AI | `generateContent`, `streamGenerateContent` |
+| Amazon Bedrock | Converse, InvokeModel |
+| Ollama | `/api/chat`, `/api/generate`, embeddings |
+| DeepSeek, Z.ai | Chat Completions |
+
+Calls to other model APIs are not recorded automatically; record them with a
+[manual step](#record-calls-sovara-does-not-capture).
+
 Clients created before the call are not recorded.
 
 ## Top-level traces
 
 Use a top-level trace for a workflow, evaluation sample, batch job, or durable
 conversation. A recording session opens that trace for appending work; a
-[turn](#explicit-conversation-turns) groups one interaction within it.
+[turn](#conversation-turns) groups one interaction within it.
 
 ```python
 with sovara_client.trace("research-and-answer"):
@@ -125,13 +139,13 @@ values instead of passing `None`. If recording is unavailable, `trace_id` is
 for details.
 
 To group sample traces and record verdicts, follow the
-[Evaluations guide](/evals/evals-in-sovara).
+[Evaluations guide](/evaluate/evaluate-your-agent).
 
 ## Lessons
 
 When automatic injection is enabled and the required models are configured,
 supported model calls retrieve from the project's production lessons.
-Unapplied proposals are not used. Narrow retrieval with `lesson_scope` on a trace or subtrace:
+Narrow retrieval with `lesson_scope` on a trace or subtrace:
 
 ```python
 with sovara_client.trace("answer-question", lesson_scope="financebench/"):
@@ -145,7 +159,7 @@ with sovara_client.lesson_scope(["conventions/", "markets/"]):
     answer = call_model(question)
 ```
 
-See [runtime retrieval](/sovaradb/auto-injection) for project settings.
+See [runtime retrieval](/lessons/retrieval) for project settings.
 
 ## Controls and concurrency
 
@@ -173,23 +187,11 @@ Await tasks and consume provider streams before leaving the recording context.
 For concurrent top-level traces, set `capture_logs=False` to avoid mixing process
 stdout/stderr between traces.
 
-## Run the application
+## Conversation turns
 
-Run the application normally. The SDK records the trace:
-
-```bash
-uv run python agent.py
-```
-
-Open Sovara to inspect the recorded trace.
-
-Use the [API reference](/sdks/python/api-reference) for exact signatures.
-
-## Explicit conversation turns
-
-`trace()` opens a recording session; it does not create an implicit turn. Declare
-interactions with scoped `turn()` blocks. Setup, cleanup, and other work outside
-those blocks are still captured, with no turn membership.
+A turn groups one interaction, such as a user message and the agent's reply. Declare
+each with a `turn()` block inside the trace. Work outside turn blocks, such as setup and
+cleanup, is still recorded.
 
 ```python
 with sovara_client.trace("conversation", trace_id="chat-123"):
@@ -215,6 +217,23 @@ Both `trace()` and `turn()` support `async with`. `turn_input` is an optional
 string for the interaction; logged input and output describe the whole trace.
 Do not nest turns in the same trace. Await tasks and consume streams before
 leaving the recording context.
+
+Record the agent's answer to a turn with `sovara.set_turn_output()` inside the
+block. Leaving the block ends the turn and sends the answer, and Sovara shows it
+after the turn's steps:
+
+```python
+import sovara
+
+with sovara_client.turn(turn_input=message):
+    reply = respond()
+    sovara.set_turn_output(reply)
+```
+
+Sovara attributes the answer to the turn's last model step. To name another step,
+pass it as `step=`: the `Step` from `start_step()` or the ID `record_step()` returns. Calling
+`set_turn_output()` again replaces the answer; outside a turn it records nothing.
+A turn without an answer still ends when the block exits.
 
 ## Record calls Sovara does not capture
 
@@ -252,9 +271,8 @@ Agent hooks often run as separate short-lived processes. One process opens a rec
 and stores the returned handle; later ones resume it to add turns and steps; the last one
 closes it.
 
-The handle is a string that your code must keep between processes; Sovara doesn't store it
-for you. In the example, `store_privately` and `load_handle` are your own helpers, not Sovara
-functions: they save the handle to a file only the current user can read, and read it back.
+Your code keeps the handle between processes. In the example, `store_privately` and
+`load_handle` are your own helpers that save it to a file only the current user can read.
 
 ```python
 from pathlib import Path
@@ -290,6 +308,11 @@ with sovara.resume_recording(load_handle()):
 # Each tool call
 with sovara.resume_recording(load_handle()):
     sovara.record_step(ToolCall(name=tool, arguments=args), SuccessOutcome(output=result))
+
+# When the agent answers the prompt
+with sovara.resume_recording(load_handle()):
+    sovara.end_turn(turn_output=reply)
+    store_privately(sovara.export_recording())  # The handle no longer carries the turn.
 
 # Session end
 sovara.close_recording(load_handle())

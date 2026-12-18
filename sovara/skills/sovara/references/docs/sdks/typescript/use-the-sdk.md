@@ -21,14 +21,29 @@ Inside a trace, it records:
 - model calls made through `fetch`, `node:http` and the AWS SDK's HTTP/2 handler
 - MCP client tool calls
 
+Model APIs recorded automatically:
+
+| Provider | APIs |
+| --- | --- |
+| OpenAI and OpenAI-compatible servers | Chat Completions (`/v1/chat/completions`), Responses (`/v1/responses`) |
+| Anthropic | Messages |
+| Google Gemini API | `generateContent`, `streamGenerateContent`, Interactions (`interactions.create`), OpenAI-compatible endpoint |
+| Google Vertex AI | `generateContent`, `streamGenerateContent` |
+| Amazon Bedrock | Converse, InvokeModel |
+| Ollama | `/api/chat`, `/api/generate`, embeddings |
+| DeepSeek, Z.ai | Chat Completions |
+
+Calls to other model APIs are not recorded automatically; record them with a
+[manual step](#record-calls-sovara-does-not-capture).
+
 Top-level `await` needs an ES module (for example a `.mts` file). Otherwise, await it at
 the start of your entry function.
 
-## Project-owned top-level traces
+## Top-level traces
 
 Create one `SovaraClient` for a stable project name. Use one top-level trace for
 a workflow, evaluation sample, batch job, or durable conversation. A recording
-session appends work to that trace; a [turn](#explicit-conversation-turns) groups
+session appends work to that trace; a [turn](#conversation-turns) groups
 one interaction within it.
 
 ```ts
@@ -130,13 +145,13 @@ if (traceId) {
 await sovara_client.log({ evalRunId, fields: { accuracy: 1.0 } });
 ```
 
-See [Evaluations](/evals/evals-in-sovara) for metrics and verdicts.
+See [Evaluations](/evaluate/evaluate-your-agent) for metrics and verdicts.
 
 ## Lessons
 
 When automatic injection is enabled and the required models are configured,
 supported model calls retrieve from the project's production lessons.
-Unapplied proposals are not used. Narrow retrieval with the trace's `lessonScope` option:
+Narrow retrieval with the trace's `lessonScope` option:
 
 ```ts
 await sovara_client.trace(
@@ -155,30 +170,18 @@ await sovara_client.trace("answer-question", async () => {
 });
 ```
 
-See [runtime retrieval](/sovaradb/auto-injection) for project settings.
+See [runtime retrieval](/lessons/retrieval) for project settings.
 
 ## Logs and concurrency
 
 Log capture is enabled by default. Pass `{ captureLogs: false }` as the third
 argument to `trace()` for concurrent top-level traces to avoid mixing process output.
 
-## Run the application
+## Conversation turns
 
-Run the application normally. The SDK records the trace:
-
-```bash
-npm run start
-```
-
-Open Sovara to inspect the recorded trace.
-
-Use the [API reference](/sdks/typescript/api-reference) for exact signatures.
-
-## Explicit conversation turns
-
-`trace()` opens a recording session without an implicit turn. `turn(options, fn)`
-declares a scoped interaction and returns the callback result. Work outside turn
-callbacks is still captured, with no turn membership.
+A turn groups one interaction, such as a user message and the agent's reply. Declare
+each with `turn(options, fn)` inside the trace; it returns the callback result. Work
+outside turn callbacks, such as setup and cleanup, is still recorded.
 
 ```ts
 await sovara_client.trace("conversation", async () => {
@@ -203,6 +206,24 @@ for (const message of messages) {
 `turnInput` is an optional string for the interaction; logged input and output
 describe the whole trace. Do not nest turns in the same trace. Await tasks and
 consume streams before the outer callback returns.
+
+Record the agent's answer to a turn with `setTurnOutput()` inside the callback.
+When the callback returns, the turn ends and the answer is sent, and Sovara shows it
+after the turn's steps:
+
+```ts
+import { setTurnOutput } from "@sovara/sdk";
+
+await sovara_client.turn({ turnInput: message }, async () => {
+  const reply = await respond();
+  setTurnOutput(reply);
+});
+```
+
+Sovara attributes the answer to the turn's last model step. To name another step, pass
+it as `{ step }`: the `Step` from `startStep()` or the ID `recordStep()` resolves to. Calling
+`setTurnOutput()` again replaces the answer; outside a turn it records nothing. A turn
+without an answer still ends when the callback returns.
 
 ## Record calls Sovara does not capture
 
@@ -242,15 +263,22 @@ Agent hooks often run as separate short-lived processes. One process opens a rec
 and stores the returned handle; later ones resume it to add turns and steps; the last one
 closes it.
 
-The handle is a string that your code must keep between processes; Sovara doesn't store it
-for you. In the example, `storePrivately` and `loadHandle` are your own helpers, not Sovara
-functions: they save the handle to a file only the current user can read, and read it back.
+Your code keeps the handle between processes. In the example, `storePrivately` and
+`loadHandle` are your own helpers that save it to a file only the current user can read.
 
 ```ts
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { closeRecording, exportRecording, openRecording, recordStep, resumeRecording, startTurn } from "@sovara/sdk";
+import {
+  closeRecording,
+  endTurn,
+  exportRecording,
+  openRecording,
+  recordStep,
+  resumeRecording,
+  startTurn,
+} from "@sovara/sdk";
 
 // Your own storage for the handle (not part of Sovara).
 const handleFile = join(homedir(), ".my-agent", "sovara-handle");
@@ -277,6 +305,12 @@ await resumeRecording(await loadHandle(), async () => {
 await resumeRecording(await loadHandle(), () =>
   recordStep({ kind: "tool", name: tool, arguments: args }, { status: "success", output: result }),
 );
+
+// When the agent answers the prompt
+await resumeRecording(await loadHandle(), async () => {
+  await endTurn(reply);
+  await storePrivately(exportRecording()!); // The handle no longer carries the turn.
+});
 
 // Session end
 await closeRecording(await loadHandle());

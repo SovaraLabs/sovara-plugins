@@ -28,8 +28,7 @@ await autoInstrument();
 
 ## `new SovaraClient(options)`
 
-Creates a project-bound client. Project identity and connection configuration
-belong to the client, not to individual traces.
+Creates a client bound to one project and Sovara connection.
 
 ```ts
 import { SovaraClient, trace } from "@sovara/sdk";
@@ -40,15 +39,14 @@ const sovara_client = new SovaraClient({ projectName: "support-agent" });
 | Option | Required | Purpose |
 | --- | --- | --- |
 | `projectName` | Yes | Project name selected by SDK code. Project admins can rename a project; update this value when they do. |
-| `url` | No | Sovara server URL. Set this option or `SOVARA_SERVER_URL`, or use the server you signed in to with `sovara login`. For a headless host, also configure `apiKey`. |
-| `apiKey` | No | Project or organization API key. Defaults to `SOVARA_API_KEY`. [Create a key](/get-started/installation#api-keys). |
+| `url` | No | Sovara server URL. Defaults to `SOVARA_SERVER_URL`, then the server you signed in to with `sovara login`, then the hosted Sovara app (`https://app.sovara-labs.com`). On a headless host, also configure `apiKey`. |
+| `apiKey` | No | Project or organization API key. Defaults to `SOVARA_API_KEY`. [Create a key](/introduction/quickstart#api-keys). |
 | `fetch` | No | Caller-owned `fetch` implementation used for lifecycle and runtime requests. |
 
 ## `sovara_client.trace(name, fn, options?)`
 
 Opens and finalizes a recording session around a synchronous or asynchronous
-callback. No turn is created implicitly; work outside `turn()` remains recorded
-without a turn.
+callback. Work outside `turn()` is recorded without a turn.
 
 ```ts
 await sovara_client.trace("agent-task", async () => traceAgent());
@@ -69,7 +67,7 @@ If the server is unreachable, the callback may run without recording and
 errors propagate. After the callback succeeds, the promise rejects with
 `RecordingError` if the server cannot complete the recording.
 
-For a remote server:
+For a self-hosted Sovara server:
 
 ```ts
 const sovara_client = new SovaraClient({
@@ -104,9 +102,17 @@ await sovara_client.trace("conversation", async () => {
 ```
 
 Use the same client and do not nest turns within a trace. Rejects with `RecordingError`
-if the server does not accept the turn. Finish tasks and streams before the outer trace
-returns. See the
-[usage guide](/sdks/typescript/use-the-sdk#explicit-conversation-turns) for examples.
+if the server does not accept the turn. When the callback settles, the turn ends with the
+answer set by `setTurnOutput()`, if any; inside `withShortRetries()` the end is sent in the
+background. Finish tasks and streams before the outer trace returns. See the
+[usage guide](/sdks/typescript/use-the-sdk#conversation-turns) for examples.
+
+## `setTurnOutput(turnOutput, { step? })`
+
+Sets the bound turn's answer, sent unchanged when the turn ends. `turnOutput` is a string or
+`undefined`; `step` is the step that produced the answer: a `Step` or the ID `recordStep()`
+resolves to, and defaults to the turn's last model step. A later call replaces the answer. Outside a turn it records nothing. Throws
+`SovaraConfigError` for an invalid argument.
 
 ## `trace(fn, options?)`
 
@@ -149,9 +155,9 @@ samples with `trace(..., { evalRunId })`, then log results with `log()`.
 
 ## `sovara_client.log(options)`
 
-Logs to an explicit target, including after the trace has ended. No identifier is
-inherited from the active trace; read it with `getTraceId()` inside the callback. Agent
-traces and eval runs must already exist.
+Logs to the trace or eval run you name, including after the trace has ended. Read the
+trace ID with `getTraceId()` inside the callback. Agent traces and eval runs must already
+exist.
 
 | Supplied targets | Meaning |
 | --- | --- |
@@ -187,7 +193,7 @@ await sovara_client.log({ evalRunId, fields: { accuracy: 1.0, sample_count: 1 } 
 
 Writes replace the supplied fields and leave others unchanged. On an eval sample, a
 numeric `latency_ms` field replaces the measured runtime on the
-[Evaluations](/evals/evals-in-sovara) page. Validation errors reject with
+[Evaluations](/evaluate/evaluate-your-agent) page. Validation errors reject with
 `SovaraConfigError` and server failures with `RecordingError`. The SDK retries transient
 failures itself; if a call still fails the write may have succeeded, so check before
 repeating `createEvalRun()`.
@@ -296,13 +302,14 @@ Share one recording between processes, such as an agent's hooks.
 
 | Function | Purpose |
 | --- | --- |
-| `openRecording({ projectName, name?, traceId?, evalRunId?, lessonScope?, url?, agentToken?, fetch? })` | Open a recording that stays open until `closeRecording()`, and resolve to its handle. Binds nothing in the calling process. |
+| `openRecording({ projectName, name?, traceId?, evalRunId?, lessonScope?, url?, fetch? })` | Open a recording that stays open until `closeRecording()` or 7 days without writes, and resolve to its handle. Binds nothing in the calling process. |
 | `openRecording({ parent, name?, lessonScope?, fetch? })` | Open a child trace under the parent handle's turn. |
-| `resumeRecording(handle, fn, { fetch? })` | Run `fn` with the handle's recording, turn and lesson scope bound. Sends nothing and does not close the recording. |
+| `resumeRecording(handle, fn, { fetch? })` | Run `fn` with the handle's recording, turn and lesson scope bound. Does not close the recording. |
 | `startTurn(turnInput?)` | Start a turn in the bound recording; it stays bound for the rest of the callback. Resolves to the turn ID, or `null` without a recording. |
-| `exportRecording()` | A handle for the bound recording and its current turn, or `null`. Export again after `startTurn()` to pass the turn on. |
+| `endTurn(turnOutput?, { step? })` | End the turn `startTurn()` bound, possibly in another process that resumed its handle, with the agent's answer; without `turnOutput`, an answer set with `setTurnOutput()` is kept. The turn leaves the binding, so `startTurn()` can start the next one. Rejects with `SovaraConfigError` inside `sovara_client.turn()`, which ends its own turn. |
+| `exportRecording()` | A handle for the bound recording and its current turn, or `null`. Export again after `startTurn()` or `endTurn()` to pass the change on. |
 | `getTraceId()` | The bound recording's trace ID, whichever client or handle bound it. |
-| `closeRecording(handle, { fetch? })` | Close the recording. Closing again with the same handle succeeds for 24 hours. |
+| `closeRecording(handle, { fetch? })` | Close the recording. Closing it again with the same handle succeeds for 24 hours. |
 
 - Inside a resumed recording, use these functions and the explicit step functions.
   `sovara_client.log({ traceId: getTraceId(), ... })` also works.
@@ -341,12 +348,7 @@ Framework integrations are separate packages; see [Integrations](/integrations/o
 `reportInBackground`, `jsonValue`, `isCaptureActive`, `withShortRetries` and
 `flushRecordings`.
 
-Inside `withShortRetries()`, Sovara never holds up the application for long: transient
-failures are retried for 5 s, each request gives up after 5 s (10 s for a step that waits for
-lessons), and step finishes and recording completion are sent in the background, in order,
-with failures only logged. `await flushRecordings(timeoutMs)` waits for those sends; call it
-before a short-lived process exits.
-
-`autoInstrument()` and the integration packages record inside `withShortRetries()`
-themselves, so this applies to every call they record. For example, a model call of
-`@sovara/langchain` gets no lessons when retrieval takes longer than 10 s.
+Inside `withShortRetries()`, Sovara never holds up the application for more than a few
+seconds, and failures are only logged. A model call that waits more than 10 s for lessons
+proceeds without them. `autoInstrument()` and the integration packages record this way.
+Call `await flushRecordings(timeoutMs)` before a short-lived process exits.

@@ -10,7 +10,7 @@ they use it, and improve it together.
 
 Requires Node.js 24.22.1 or newer.
 
-1. [Install the Sovara CLI](/get-started/installation) and sign in with
+1. [Install the Sovara CLI](/introduction/quickstart) and sign in with
    `sovara login`.
 2. Install the extension, then start Pi from your project folder:
 
