@@ -26,7 +26,7 @@ Core capabilities:
 - **Step rerun**: Replay one recorded LLM step with edited input, or with the lessons of an unapplied proposal.
 - **Lessons**: Create, retrieve, validate, and inject reusable lessons into agent context.
 - **Project issues**: Read, create, comment on, and close tracked follow-up work.
-- **Installation guidance**: Install the CLI and matching SDK, then connect to the appropriate Sovara environment.
+- **Installation guidance**: Help the user install the CLI and add the matching SDK, then connect to the appropriate Sovara environment.
 
 ## Using Sovara through MCP
 

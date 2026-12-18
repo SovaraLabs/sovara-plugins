@@ -39,10 +39,10 @@ agent's meaningful work.
    entrypoint, normal run command, complete execution path, provider calls,
    tool dispatch boundaries, child agents, parallel work, existing tests, and
    whether the agent is written in Python or TypeScript.
-2. Check `sovara --version`. If the CLI is missing, read the bundled
-   [CLI installation guide](references/docs/cli/install.md) and run its
-   platform-appropriate installer. When already following this skill, do not
-   run `sovara setup` recursively; install the CLI and continue this workflow.
+2. Check `sovara --version`. If the CLI is missing, ask the user to install it by
+   following [Install the CLI](https://docs.sovara-labs.com/cli/install), and continue once
+   `sovara --version` works. When already following this skill, do not run
+   `sovara setup` recursively.
 3. Run `sovara status`. If it succeeds, keep using the configured server and
    do not sign in to another one. If it fails, read the bundled release snapshot
    of the general [installation guide](references/docs/introduction/quickstart.md),
