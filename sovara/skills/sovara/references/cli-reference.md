@@ -411,9 +411,9 @@ updates the proposal; it does not publish it. No changes remaining closes the pr
 
 ### Sandboxed / restricted filesystem
 
-Grant the assistant write access to `~/.sovara` or rerun
-`sovara install-skill` so it can configure that access. Sovara credentials and
-local state live there.
+The Sovara CLI keeps its credentials and local state in `~/.sovara`. If a sandbox blocks that
+folder, use the Sovara MCP tools when they are connected, or run the command yourself in a
+terminal.
 
 ### Cannot connect to Sovara
 

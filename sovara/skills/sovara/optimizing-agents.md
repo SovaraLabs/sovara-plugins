@@ -305,8 +305,9 @@ See the lessons CLI reference for structural edits, comments, and corpus history
 
 ## Troubleshooting
 
-- **Sandboxed filesystem**: grant the assistant write access to `~/.sovara` or
-  rerun `sovara install-skill` so it can configure that access.
+- **Sandboxed filesystem**: the Sovara CLI keeps its sign-in in `~/.sovara`. If a sandbox
+  blocks it, use the Sovara MCP tools when they are connected, or ask the user to run the
+  command.
 - **Cannot connect to Sovara**: run `sovara status`. If no server is configured
   or the session expired, run `sovara login` (or add `--url <url>` for an
   enterprise deployment).
@@ -318,5 +319,5 @@ See the lessons CLI reference for structural edits, comments, and corpus history
 - **Wrong project**: change the project name on the SDK client. A project renamed
   in the Sovara app needs the same change; use the matching bundled SDK
   troubleshooting snapshot for exact configuration.
-- **CLI missing**: If `error: Failed to spawn: sovara` or `sovara: command not found` appears, install the Sovara CLI and confirm it is on `PATH`.
+- **CLI missing**: If `error: Failed to spawn: sovara` or `sovara: command not found` appears, ask the user to install the Sovara CLI by following [Install the CLI](https://docs.sovara-labs.com/cli/install), then confirm it is on `PATH`.
 - **Module missing**: Run the agent with the virtual environment it normally uses, for example the venv's own `python`.
