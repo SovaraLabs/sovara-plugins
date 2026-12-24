@@ -1,0 +1,17 @@
+{
+  "name": "sovara-plugins",
+  "owner": {
+    "name": "Sovara Labs",
+    "email": "hello@sovara-labs.com"
+  },
+  "metadata": {
+    "description": "Sovara's plugins for Claude Code"
+  },
+  "plugins": [
+    {
+      "name": "sovara",
+      "source": "./sovara",
+      "description": "Your team's lessons, traces and issues in Claude Code, with session recording"
+    }
+  ]
+}

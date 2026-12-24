@@ -27,6 +27,8 @@ jobs:
           for manifest in manifests:
               if 'mcpServers' in manifest:
                   assert (root / manifest['mcpServers']).is_file()
+          marketplace = json.loads(Path('.claude-plugin/marketplace.json').read_text())
+          assert [(item['name'], item['source']) for item in marketplace['plugins']] == [('sovara', './sovara')]
           for name in ['.mcp.json', 'mcp.json']:
               config = json.loads((root / name).read_text())
               for server in config['mcpServers'].values():
