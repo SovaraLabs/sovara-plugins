@@ -1,6 +1,6 @@
 {
   "name": "sovara",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Domain knowledge management and agent observability: Sovara's tools and skill, and recording of Claude Code sessions with the lessons that apply to each prompt",
   "author": {
     "name": "Sovara Labs Inc.",

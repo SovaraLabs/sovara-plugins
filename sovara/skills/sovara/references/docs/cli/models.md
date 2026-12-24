@@ -45,13 +45,15 @@ This example configures two tiers and their shared key atomically:
 Supply complete configurations for selected tiers; omitted tiers stay unchanged.
 Each needs `connection_type` and `model_name`. Model prefixes identify third-party
 vendors; local models also need `local_provider` and `base_url`. Check `catalog`
-for provider-specific fields; Vertex credentials are a JSON string.
+for provider-specific fields; Vertex credentials are a service account key as a
+JSON string.
 
 Omitting a tier's secrets keeps the saved ones if the provider is unchanged; other
 fields are replaced. Saves and key rotations verify affected models and can
 incur provider charges. If verification fails, nothing is saved.
 
 - Set or rotate shared keys with `provider_api_keys`; `{"provider_api_keys":{"openai":null}}` deletes one.
+- An Azure OpenAI, Azure AI, LiteLLM or Palantir `base_url` that no current model of that provider uses needs the provider's key in the same update.
 - `{"delete_credentials":["primary"]}` removes that tier's AWS/Vertex credentials. Do not also configure the tier in the same update.
 - Deleting a tier's AWS/Vertex credentials marks that tier unverified. Deleting a shared key leaves the tiers that use it verified, but they run only in projects that have saved their own key. Shared keys also serve [recorded-step reruns](/cli/replay-keys).
 
@@ -61,6 +63,9 @@ A project admin can save the project's own key for any provider these tiers call
 with an API key, in the web app under **Settings → Models** in the project's settings. Sovara checks
 the key against every tier that uses the provider before saving it, and from then
 on that project's model calls and step reruns use it instead of the shared key.
+If the organization moves a provider to a `base_url` none of its models use, projects' own
+keys for that provider are deleted. Those projects use the shared key until they save their
+own again.
 To have every project bring its own key, configure and verify the tiers with a
 shared key, then delete the shared key.
 

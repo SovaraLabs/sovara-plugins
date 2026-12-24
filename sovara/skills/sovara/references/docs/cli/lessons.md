@@ -37,25 +37,26 @@ from descendant folders; full lesson content is omitted. `get` returns complete
 lesson details. Multiple comma-separated IDs are returned under a `lessons`
 array in the requested order.
 
-## Retrieve lessons for context
+## Search lessons with shell commands
+
+`shell` runs a read-only command over the project's published lessons. Each lesson
+is a Markdown file named `<lesson-id>.md`:
 
 ```bash
-sovara lessons retrieve --project-id "$PROJECT" "Customer asks for a refund exception"
+# Lessons that mention refunds
+sovara lessons shell --project-id "$PROJECT" 'grep -il refund *.md'
+# What every lesson is about
+sovara lessons shell --project-id "$PROJECT" 'awk "FNR==1{n=0} /^---\$/{n++} n<2" *.md'
+# The changes in open proposal 3
+sovara lessons shell --project-id "$PROJECT" 'git diff main...proposal/3'
 ```
 
-Use `retrieve` to see which lessons match concrete agent context. Optionally
-scope retrieval to a folder with `--path` / `-p`.
+Listing what every lesson is about suits smaller projects: output stops at 100 KB.
+The command prints its output and exits with the shell command's status. Each call
+counts as one lesson retrieval. See [the shell's files, tools and limits](/mcp/tools#lessons-and-workspaces).
 
-To check a proposal before applying it, add `--proposal <proposal-id>`. Sovara
-retrieves as if the proposal were merged into current Production, without
-publishing it, and returns the proposal revision, Production revision and corpus
-it used under `lesson_source`. Add `--expected-revision` to fail with a conflict
-if the proposal has changed since you last read it:
-
-```bash
-sovara lessons retrieve --project-id "$PROJECT" --proposal "$PROPOSAL" \
-  --expected-revision "$REVISION" "Customer asks for a refund exception"
-```
+To check how a proposal changes an agent's answer before applying it, rerun a
+recorded step with `sovara rerun --proposal <proposal-id>`.
 
 ## Create a lesson
 
@@ -75,8 +76,7 @@ sovara lessons create \
 The response includes a `proposal_id`. Pass `--proposal <proposal-id>` to
 subsequent edits to keep related changes together. Without it, each edit creates
 a new proposal. Reads default to production; add `--proposal` to inspect saved
-proposal contents. Retrieval uses published Production lessons unless you pass
-`--proposal`.
+proposal contents.
 
 To link a lesson to a recorded step, pass the source trace with `--trace-id` and
 the step reference shown by `sovara probe` with `--step`. You can use your own

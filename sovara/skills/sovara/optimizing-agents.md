@@ -266,9 +266,9 @@ Before saving a lesson:
 
 1. Identify the reusable lesson from the supplied information; inspect the source
    trace when one exists.
-2. Check existing lessons with `sovara lessons retrieve`, use
-   `sovara lessons ls -R` to inspect the taxonomy, and fetch complete records
-   with `sovara lessons get`, always passing the target `--project-id`.
+2. Check existing lessons and folders with `sovara lessons shell`, for example
+   `sovara lessons shell --project-id ID 'grep -il refund *.md'`: every lesson is a
+   Markdown file, `<lesson-id>.md`. Read the ones that may overlap in full with `cat`.
 3. Generalize beyond the originating example without overfitting to incidental details, while
    keeping the lesson narrow enough to affect only the agent paths where it should apply.
 4. Attach provenance with `--trace-id <trace_id_or_prefix> --step <step_ref>` when

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sovara",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Domain knowledge management and agent observability",
   "author": {
     "name": "Sovara Labs Inc.",
@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "Sovara",
         "shortDescription": "Domain knowledge for AI agents",
-        "longDescription": "Apply your company’s tacit knowledge to everyday tasks, inspect recorded agent traces, and propose lesson improvements for review.",
+        "longDescription": "Sovara brings your company’s tacit knowledge to your AI agents: the unwritten rules, internal terminology, data conventions, and practical know-how that experienced colleagues rely on.\n\nWork with the right context\nAsk your agent to analyze a company, write a query, or investigate a problem. It can find relevant knowledge from Sovara and cite the lessons it uses.\n\nUnderstand agent behavior\nInspect recorded traces, model and tool calls, and annotations to investigate failures.\n\nImprove knowledge over time\nTurn corrections into lesson proposals. Review changes before applying them, with version history and agents that help identify conflicts, duplicates, and outdated guidance.\n\nSign in with your existing Sovara account, select your organization, and choose which projects the assistant can read or change.",
         "developerName": "Sovara Labs Inc.",
         "category": "Productivity",
         "capabilities": [
@@ -26,7 +26,16 @@
           "Calculate this company’s adjusted EBITDA using our investment team’s rules.",
           "Propose a lesson from this correction so our agents avoid repeating the mistake."
         ],
-        "composerIcon": "./assets/icon.png"
+        "composerIcon": "./assets/icon.png",
+        "websiteURL": "https://sovara-labs.com",
+        "supportURL": "https://sovara-labs.com/contact",
+        "privacyPolicyURL": "https://sovara-labs.com/legal/privacy-policy",
+        "termsOfServiceURL": "https://sovara-labs.com/legal/terms-of-service-us.pdf",
+        "brandColor": "#039763",
+        "logo": "./assets/icon.png"
+      },
+      "publication": {
+        "release_notes": "Adds skills to find lessons, propose a lesson, list issues and fix an issue. The bundled documentation links to the CLI install page, and the skill keeps credentials out of the conversation."
       }
     }
   },

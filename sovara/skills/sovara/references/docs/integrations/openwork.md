@@ -136,5 +136,5 @@ To stop recording, remove `@sovara/opencode` from the workspace's `opencode.json
 | Symptom | Check |
 | --- | --- |
 | No traces appear | If you signed in with the CLI, run `sovara status`; if the sign-in expired or points to the wrong server, run `sovara login` again. If you use an API key, check both variables under **Settings → Environment**. Then run **Reload OpenCode config**. |
-| Lessons are never used | Run `sovara lessons retrieve --project-id <project> "<your prompt>"`. A *Lesson injection skipped because no text generation model is set up* warning means an admin must set up a model under **Settings → Models**. Also check that **Automatic lesson injection** is on in the project's **Settings → Lesson retrieval**, and that the lesson's proposal was applied to production. |
+| Lessons are never used | Check that **Automatic lesson injection** is on in the project's **Settings → Lesson retrieval**, that an admin has set up a text generation model under **Settings → Models**, and that the lesson's proposal was applied to production. |
 | Traces land in the wrong project | Set `projectName` in the plugin options in `opencode.jsonc`. |
