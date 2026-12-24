@@ -32,7 +32,7 @@ Project ID flags accept a full ID, any unambiguous ID prefix, or an exact projec
 sovara projects
 sovara tags list --project-id "support-agent"
 sovara traces --project-id a6cbns64
-sovara lessons retrieve --project-id "support-agent" "Customer asks for a refund exception"
+sovara lessons shell --project-id "support-agent" 'grep -il refund *.md'
 sovara lessons ls --project-id a6cbns64
 ```
 
@@ -313,11 +313,12 @@ Issue bodies and comments may mention lessons using `#N`.
 See the [lesson workflow](docs/cli/lessons.md) for creation, review, and publication examples.
 
 ```text
-usage: sovara lessons {ls,get,create,update,retrieve,mkdir,mv,cp,rm,proposals,history} ...
+usage: sovara lessons {ls,get,create,update,shell,mkdir,mv,cp,rm,proposals,history} ...
 ```
 
 Every lessons command requires `--project-id PROJECT` (a project ID or name).
-Reads default to Production. Add `--proposal ID` to read or edit that proposal.
+Reads default to Production. Add `--proposal ID` to read or edit that proposal; in
+`shell`, read its `proposal/<number>` branch instead.
 An edit without `--proposal` creates a new proposal and returns its `proposal_id`
 and `head_revision_id`. Subsequent edits must pass that ID explicitly. There is
 no hidden current proposal and no edit command publishes directly.
@@ -336,7 +337,7 @@ again and reconciling changes; the CLI never retries a conflicting write.
 | `mv SRC DST`, `mv -i ID[,ID...] DST` | Rename/move a folder or move lessons using `/lessons/folders` or `/lessons/items/move` |
 | `cp SRC DST`, `cp -i ID[,ID...] DST` | Copy via `/lessons/items/copy`; `--source-proposal ID` (or `production`) copies between scopes; `--source-revision` guards that source |
 | `rm ID`, `rm -r PATH` | Propose deletion using `/lessons/items/delete` or `/lessons/ID` |
-| `retrieve TEXT [--path PATH]` | Run retrieval against published Production lessons |
+| `shell COMMAND` | Run a read-only shell command over published lessons and open proposal branches using `POST /lessons/shell`; prints its output and exits with its status |
 | `proposals list [--closed] [--limit 30] [--before CURSOR]` | List proposals; paged responses return `next_cursor` |
 | `proposals create [--title TEXT]` | Start an empty proposal from Production |
 | `proposals show ID`, `proposals diff ID` | Read saved workspace/review state or saved diff |
@@ -365,7 +366,7 @@ bodies and conflict JSON support the same file/stdin convention. Creation requir
 nonempty title, content, and when-to-use. Updates preserve omitted fields, including
 source `trace_id`/`step_uuid`; use `--trace-id` plus `--step` to attach
 provenance. Optional metadata includes `--summary`, `--path`, repeated `--alias`
-and `--keyword`. All commands return JSON suitable for agents.
+and `--keyword`. All commands except `shell` return JSON suitable for agents.
 
 ```bash
 sovara lessons get LESSON --project-id PROJECT

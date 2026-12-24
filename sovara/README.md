@@ -8,7 +8,7 @@ records your sessions and adds your team's lessons to each prompt.
 
 - **MCP connector** to `https://platform.sovara-labs.com/mcp`. Sign in with your Sovara
   account and choose which projects the assistant can use. Use `list_projects` to discover
-  them, retrieve relevant lessons, inspect recorded traces, and save changes as proposals.
+  them, find relevant lessons, inspect recorded traces, and save changes as proposals.
   Applying a proposal changes production and needs the user's authorization. Supported hosts
   display MCP Apps; other hosts receive text and structured results.
 - **Sovara skill** with Sovara's documentation, so the assistant knows when and how to use it.
@@ -62,8 +62,14 @@ Recording is on while the plugin is enabled. Every hook sends to your Sovara ser
   key for that provider, such as an Anthropic or OpenAI key. `sovara replay-keys set` reads
   it from a variable you name for Sovara, such as `SOVARA_REPLAY_ANTHROPIC_KEY`, and saves it
   as your organization's shared key for that provider. Sovara uses that key to rerun steps and
-  for its own calls to that provider in projects that have no key of their own. The plugin
-  never reads your provider's usual variables, such as `ANTHROPIC_API_KEY`.
+  for its own calls to that provider in projects that have no key of their own. The plugin's
+  skill tells the agent not to read your provider's usual variables, such as
+  `ANTHROPIC_API_KEY`.
+- **Organization model credentials, if you send them.** `sovara org models set --file` and
+  the MCP tool `set_org_model_settings` accept provider API keys and AWS or Vertex
+  credentials and store them for your organization. Anything passed to the MCP tool may
+  also enter your agent host's history, so for secrets run `sovara org models set --file`
+  yourself with a file you write, or use Sovara's model settings in the web app.
 
 Resource links use the IDs and URLs Sovara returns. Do not guess IDs or put tokens in URLs.
 
