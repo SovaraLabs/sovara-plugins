@@ -1,39 +1,58 @@
 ---
 title: "Pi"
-description: "Bring your team's domain knowledge into Pi and review agent sessions together with Sovara."
+description: "Record Pi sessions in Sovara and bring your team's lessons into Pi."
 ---
 
-Sovara helps teams manage domain knowledge and put it to work in AI agents.
-Capture business rules, expert guidance, and lessons from experience in a shared
-knowledge base. Deliver relevant knowledge to agents as they work, review how
-they use it, and improve it together.
+import { InstallWith } from "/snippets/install-with.jsx"
 
-Requires Node.js 24.22.1 or newer.
+Install the Sovara extension to record your Pi sessions, including subagents, and add your team's
+lessons as you work.
 
-1. [Install the Sovara CLI](/introduction/quickstart) and sign in with
-   `sovara login`.
-2. Install the extension, then start Pi from your project folder:
+<InstallWith integration="pi" />
 
-   ```sh
-   pi install npm:@sovara/pi
-   pi
-   ```
+## Set up
 
-3. Send a message in Pi. In Sovara, open the project matching your folder name.
+You need Pi, a Sovara account and Node.js 24.22.1 or newer (`node --version`).
 
-Sessions are recorded automatically, and relevant lessons are added to Pi's context as you work.
-Run `/sovara` in Pi to check the connection, project and recording status, and `/reload` after
-installing or changing the connection.
+<Steps>
+  <Step title="Sign in to Sovara">
+    [Install the Sovara CLI](/cli/install), then sign in:
 
-Pi records to the server you signed in to. To use another one, set `SOVARA_SERVER_URL`, or
-`execUrl` in `~/.pi/agent/sovara.json`. The project defaults to the folder where you start Pi; to
-choose another name, add `.pi/sovara.json`:
+    ```bash
+    sovara login
+    ```
+
+    If your organization has its own Sovara URL, run `sovara login --url <your Sovara URL>`.
+  </Step>
+  <Step title="Install the extension">
+    ```bash
+    pi install npm:@sovara/pi
+    ```
+  </Step>
+  <Step title="Check that it works">
+    Start `pi` in your project folder and send any prompt. Then run `/sovara` to see the
+    connection, project and recording status.
+  </Step>
+</Steps>
+
+<Note>
+  Pi sessions are recorded with their prompts, replies and tool output. To stop, run
+  `pi remove npm:@sovara/pi`.
+</Note>
+
+## Choose the project
+
+Sessions are recorded to a project named after the folder you start Pi in. To use another
+project, add `.pi/sovara.json` to the folder:
 
 ```json
 { "projectName": "my-project" }
 ```
 
-Subagents that Pi starts are recorded as child traces of the turn that started them. Parent and
-subagent must use the same `@sovara/pi` version.
+## Troubleshooting
 
-To uninstall, run `pi remove npm:@sovara/pi`.
+| Problem | What to do |
+| --- | --- |
+| No traces appear | Run `/sovara` in Pi. If you aren't signed in, run `sovara login`, then `/reload` in Pi. |
+| Lessons are never used | In the project's **Settings → Lesson retrieval**, turn on **Automatic lesson injection**. An admin also needs to set up a text generation model under **Settings → Models**, and the lesson must be applied to production. |
+| Subagents don't appear | Use the same `@sovara/pi` version for the parent and its subagents. |

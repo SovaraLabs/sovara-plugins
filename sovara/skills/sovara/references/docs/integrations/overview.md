@@ -1,12 +1,10 @@
 ---
 title: "Integrations"
-description: "Record LangChain, LangGraph, OpenAI Agents, Claude Code, OpenCode, OpenWork and Pi in Sovara with their integration packages."
+description: "Connect Claude Code, OpenCode, OpenWork, Pi, LangChain and OpenAI Agents to Sovara."
 ---
 
-Integrations record what only the framework knows about, such as agent steps, tool calls and
-sessions, and add relevant lessons to model requests. Install the one for your framework next to
-the [SDK](/sdks); `auto_instrument()` / `autoInstrument()` still records model calls over HTTP
-and MCP calls.
+Pick what you use. Each guide has an **Install with** button that hands the setup to your coding
+agent, and the steps to do it yourself.
 
 <CardGroup cols={2}>
   <Card title="LangChain and LangGraph" icon="/assets/icons/integrations/langchain.svg" href="/integrations/langchain">
